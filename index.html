@@ -156,6 +156,7 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#050810;
     <button class="btn primary" onclick="openLevels()">▶ JOUER</button>
     <button class="btn gold" onclick="openShop()">🛒 BOUTIQUE</button>
     <button class="btn small" id="btnSound">🔊 Son</button>
+    <div id="imgLoad" style="font-size:12px;color:#ffb347;margin-top:10px;min-height:16px;"></div>
   </div>
 </div>
 
@@ -1499,22 +1500,50 @@ function prepImage(im, kind, cut){
   }catch(e){ return cv; }
 }
 
+const IMGSTATE = {};
+
+function imgStatusText(){
+  const all = CHARS.concat(GUNS).map(x => x.id);
+  const done = all.filter(id => IMGSTATE[id] === 'ok').length;
+  const fail = all.filter(id => IMGSTATE[id] === 'fail');
+  if(done + fail.length < all.length) return '⏳ Chargement des images ' + done + '/' + all.length + '…';
+  if(fail.length) return '⚠ Images introuvables : ' + fail.join(', ');
+  return '';
+}
+
+function updateImgStatus(){
+  const el = $('imgLoad');
+  if(el) el.textContent = imgStatusText();
+  const sl = $('shopList');
+  if(sl && sl.offsetParent !== null) renderShop();
+}
+
 function loadImgs(){
-  const exts = ['png', 'jpg', 'jpeg'], dirs = ['img/', ''];
-  const load = (id, kind) => {
+  const exts = ['png', 'PNG', 'jpg', 'JPG', 'jpeg', 'JPEG'], dirs = ['img/', ''];
+  const load = (id, kind, done) => {
     const list = [];
     dirs.forEach(d => exts.forEach(e => list.push([d + id + '.' + e, e])));
     const tryNext = i => {
-      if(i >= list.length) return;
+      if(i >= list.length){ IMGSTATE[id] = 'fail'; updateImgStatus(); done(); return; }
       const im = new Image();
-      im.onload = () => { IMG[id] = prepImage(im, kind, list[i][1] !== 'png'); };
+      im.onload = () => {
+        IMG[id] = prepImage(im, kind, !/png/i.test(list[i][1]));
+        IMGSTATE[id] = 'ok'; updateImgStatus(); done();
+      };
       im.onerror = () => tryNext(i + 1);
       im.src = list[i][0];
     };
     tryNext(0);
   };
-  CHARS.forEach(c => load(c.id, 'char'));
-  GUNS.forEach(g => load(g.id, 'gun'));
+  const jobs = ['c1', 'g1'].concat(CHARS.concat(GUNS).map(x => x.id).filter(id => id !== 'c1' && id !== 'g1'));
+  let next = 0;
+  const pump = () => {
+    if(next >= jobs.length) return;
+    const id = jobs[next++];
+    load(id, id[0] === 'c' ? 'char' : 'gun', pump);
+  };
+  updateImgStatus();
+  for(let k=0;k<3;k++) pump();
 }
 
 const Snd = (() => {
@@ -2022,6 +2051,13 @@ function makeCharIcon(charId){
 function renderShop(){
   const list = $('shopList');
   list.innerHTML = '';
+  const imgNote = imgStatusText();
+  if(imgNote){
+    const note = document.createElement('div');
+    note.style.cssText = 'font-size:11px;color:#ffb347;padding:2px 6px 10px;';
+    note.textContent = imgNote;
+    list.appendChild(note);
+  }
 
   if(shopTab === 'guns'){
     GUNS.forEach(g => {
