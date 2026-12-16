@@ -1500,16 +1500,18 @@ function prepImage(im, kind, cut){
 }
 
 function loadImgs(){
-  const exts = ['png', 'jpg', 'jpeg'];
+  const exts = ['png', 'jpg', 'jpeg'], dirs = ['img/', ''];
   const load = (id, kind) => {
-    const tryExt = i => {
-      if(i >= exts.length) return;
+    const list = [];
+    dirs.forEach(d => exts.forEach(e => list.push([d + id + '.' + e, e])));
+    const tryNext = i => {
+      if(i >= list.length) return;
       const im = new Image();
-      im.onload = () => { IMG[id] = prepImage(im, kind, exts[i] !== 'png'); };
-      im.onerror = () => tryExt(i + 1);
-      im.src = 'img/' + id + '.' + exts[i];
+      im.onload = () => { IMG[id] = prepImage(im, kind, list[i][1] !== 'png'); };
+      im.onerror = () => tryNext(i + 1);
+      im.src = list[i][0];
     };
-    tryExt(0);
+    tryNext(0);
   };
   CHARS.forEach(c => load(c.id, 'char'));
   GUNS.forEach(g => load(g.id, 'gun'));
