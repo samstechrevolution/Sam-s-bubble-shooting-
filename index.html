@@ -489,13 +489,72 @@ function makeRainbowSprite(){
   return cv;
 }
 
-function buildSprites(){
-  bubbleSprites = COLORS.map(makeBubbleSprite);
-  rainbowSprite = makeRainbowSprite();
+let bubbleSpritesB = [];
+
+function heartPath(c, x, y, s){
+  c.beginPath(); c.moveTo(x, y + s*0.9);
+  c.bezierCurveTo(x - s*1.5, y - s*0.2, x - s*0.6, y - s*1.2, x, y - s*0.4);
+  c.bezierCurveTo(x + s*0.6, y - s*1.2, x + s*1.5, y - s*0.2, x, y + s*0.9);
+  c.fill();
 }
 
+function addFace(base, idx, blink){
+  const S = base.width, cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const c = cv.getContext('2d');
+  c.drawImage(base, 0, 0);
+  const cx = S/2, cy = S/2 + S*0.03, ex = S*0.2, ey = cy - S*0.07, ew = S*0.115, eh = S*0.145;
+  const ink = '#1b1030', type = ['angry','happy','joy','wink','love','smirk'][idx % 6];
+  c.lineCap = 'round';
+  for(const sd of [-1, 1]){
+    const x = cx + sd*ex;
+    const closed = blink || type === 'joy' || (type === 'wink' && sd === 1);
+    if(type === 'love' && !blink){
+      c.fillStyle = '#ff2d55'; heartPath(c, x, ey, ew);
+    } else if(closed){
+      c.strokeStyle = ink; c.lineWidth = S*0.045; c.beginPath();
+      if(type === 'joy' && !blink) c.arc(x, ey + eh*0.35, ew, Math.PI*1.1, Math.PI*1.9);
+      else { c.moveTo(x - ew, ey); c.quadraticCurveTo(x, ey + eh*0.5, x + ew, ey); }
+      c.stroke();
+    } else {
+      c.fillStyle = '#fff'; c.beginPath(); c.ellipse(x, ey, ew, eh, 0, 0, 7); c.fill();
+      c.fillStyle = ink; c.beginPath(); c.arc(x + sd*ew*0.1, ey + eh*0.12, ew*0.62, 0, 7); c.fill();
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(x + sd*ew*0.1 - ew*0.2, ey - eh*0.05, ew*0.2, 0, 7); c.fill();
+    }
+    if(type === 'angry' || type === 'smirk'){
+      c.strokeStyle = ink; c.lineWidth = S*0.055; c.beginPath();
+      c.moveTo(x - sd*ew*0.9, ey - eh*1.0); c.lineTo(x + sd*ew*1.1, ey - eh*1.6); c.stroke();
+    }
+  }
+  const my = cy + S*0.14;
+  if(type === 'angry'){
+    c.fillStyle = '#5a0f22'; c.beginPath();
+    c.moveTo(cx - S*0.15, my); c.lineTo(cx + S*0.15, my); c.lineTo(cx + S*0.1, my + S*0.12); c.lineTo(cx - S*0.1, my + S*0.12); c.closePath(); c.fill();
+    c.fillStyle = '#fff'; c.fillRect(cx - S*0.14, my, S*0.28, S*0.04);
+  } else if(type === 'smirk'){
+    c.strokeStyle = ink; c.lineWidth = S*0.05; c.beginPath();
+    c.moveTo(cx - S*0.14, my + S*0.02); c.quadraticCurveTo(cx + S*0.02, my + S*0.17, cx + S*0.17, my - S*0.02); c.stroke();
+  } else {
+    const w = type === 'joy' ? 0.2 : 0.17;
+    c.fillStyle = '#7a1030'; c.beginPath();
+    c.moveTo(cx - S*w, my); c.quadraticCurveTo(cx, my + S*0.32, cx + S*w, my); c.closePath(); c.fill();
+    c.fillStyle = '#ff6b8a'; c.beginPath(); c.ellipse(cx, my + S*0.12, S*0.07, S*0.045, 0, 0, 7); c.fill();
+    c.fillStyle = 'rgba(255,120,140,.35)';
+    c.beginPath(); c.arc(cx - S*0.3, cy + S*0.1, S*0.07, 0, 7); c.fill();
+    c.beginPath(); c.arc(cx + S*0.3, cy + S*0.1, S*0.07, 0, 7); c.fill();
+  }
+  return cv;
+}
+
+function buildSprites(){
+  const base = COLORS.map(c => makeBubbleSprite(c));
+  bubbleSprites = base.map((s, i) => addFace(s, i, false));
+  bubbleSpritesB = base.map((s, i) => addFace(s, i, true));
+  rainbowSprite = makeRainbowSprite();
+}
 function drawBubble(x, y, r, colorIdx){
-  const sp = (colorIdx === -1) ? rainbowSprite : bubbleSprites[colorIdx % COLORS.length];
+  const blink = ((performance.now() / 1000 + x * 0.011 + y * 0.017) % 4.3) < 0.13;
+  const sp = (colorIdx === -1) ? rainbowSprite : (blink ? bubbleSpritesB : bubbleSprites)[colorIdx % COLORS.length];
   if(!sp) return;
   ctx.drawImage(sp, x-r, y-r, r*2, r*2);
 }
@@ -1499,16 +1558,60 @@ function drawBackground(){
     ctx.globalAlpha = 0.25; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
   }
   ctx.globalAlpha = 1;
-  const bw = W / 12, base = game.shooter.y + 48;
-  for(let i=0;i<12;i++){
-    const h = 50 + ((i*53) % 7) * 14, x = i * bw;
-    ctx.fillStyle = 'rgba(10,6,40,.55)'; ctx.fillRect(x + 2, base - h, bw - 4, h + 40);
-    for(let k=0;k<h/14;k++) for(let m=0;m<3;m++){
-      if(((i*7 + k*3 + m + Math.floor(t*0.7)) % 5) === 0){
-        ctx.globalAlpha = 0.85; ctx.fillStyle = pal[(k + m) % 3];
-        ctx.fillRect(x + 7 + m * ((bw - 14) / 3), base - h + 6 + k*14, 5, 6);
-      }
+  const base = game.shooter.y - 44 + 92 * Math.max(0.7, Math.min(1, W / 420));
+  for(let i=0;i<46;i++){
+    const x = (i * 137.5) % W, y = ((i * 83.3) % 100) / 100 * base * 0.62;
+    ctx.globalAlpha = 0.25 + 0.6 * Math.abs(Math.sin(t * 1.4 + i * 1.3));
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x, y, i % 5 === 0 ? 1.8 : 1.1, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  const mx = W * 0.82, my = H * 0.2;
+  const mg = ctx.createRadialGradient(mx, my, 10, mx, my, 90);
+  mg.addColorStop(0, 'rgba(255,248,210,.55)'); mg.addColorStop(1, 'rgba(255,248,210,0)');
+  ctx.fillStyle = mg; ctx.fillRect(mx - 90, my - 90, 180, 180);
+  ctx.fillStyle = '#fff6cf'; ctx.beginPath(); ctx.arc(mx, my, 24, 0, 7); ctx.fill();
+
+  const hills = (h0, amp, f, ph, color) => {
+    ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, base + 60);
+    for(let x=0;x<=W;x+=12) ctx.lineTo(x, base - h0 - amp * Math.sin(x * f + ph));
+    ctx.lineTo(W, base + 60); ctx.closePath(); ctx.fill();
+  };
+  hills(150, 28, 0.012, 1.2, 'rgba(26,36,100,.75)');
+  hills(95, 22, 0.018, 3.1, 'rgba(14,52,86,.9)');
+  const mist = ctx.createLinearGradient(0, base - 130, 0, base - 20);
+  mist.addColorStop(0, 'rgba(170,200,255,0)'); mist.addColorStop(1, 'rgba(170,200,255,.18)');
+  ctx.fillStyle = mist; ctx.fillRect(0, base - 130, W, 110);
+
+  const palm = (x, h, s) => {
+    const sway = Math.sin(t * 1.1 + x) * 5 * s, tx = x + sway, ty = base - h;
+    ctx.strokeStyle = '#082a2c'; ctx.lineWidth = 7 * s; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x, base + 10); ctx.quadraticCurveTo(x + sway * 0.2 + 8 * s, base - h * 0.5, tx, ty); ctx.stroke();
+    ctx.lineWidth = 4.5 * s;
+    for(let k=0;k<7;k++){
+      const a = -Math.PI / 2 + (k - 3) * 0.5 + Math.sin(t * 1.6 + k + x) * 0.06, len = 46 * s;
+      ctx.beginPath(); ctx.moveTo(tx, ty);
+      ctx.quadraticCurveTo(tx + Math.cos(a) * len * 0.6, ty + Math.sin(a) * len * 0.6 - 8 * s, tx + Math.cos(a) * len, ty + Math.sin(a) * len + 22 * s);
+      ctx.stroke();
     }
+  };
+  palm(W * 0.08, 150, 1); palm(W * 0.2, 105, 0.8); palm(W * 0.9, 165, 1.05); palm(W * 0.78, 100, 0.75);
+
+  const gg = ctx.createLinearGradient(0, base - 6, 0, base + 60);
+  gg.addColorStop(0, '#2a9a45'); gg.addColorStop(1, '#0b3b1f');
+  ctx.fillStyle = gg; ctx.beginPath(); ctx.moveTo(0, base + 80);
+  for(let x=0;x<=W;x+=10) ctx.lineTo(x, base + 4 + Math.sin(x * 0.05 + 1) * 5);
+  ctx.lineTo(W, base + 80); ctx.closePath(); ctx.fill();
+  const rg = ctx.createLinearGradient(0, base - 2, 0, base + 14);
+  rg.addColorStop(0, '#8a7a66'); rg.addColorStop(1, '#4a3f33');
+  ctx.fillStyle = rg; ctx.beginPath(); ctx.ellipse(game.shooter.x, base + 4, 62, 11, 0, 0, 7); ctx.fill();
+
+  for(let i=0;i<16;i++){
+    const x = W * (0.5 + 0.47 * Math.sin(t * 0.27 + i * 1.7));
+    const y = base * (0.5 + 0.42 * (0.5 + 0.5 * Math.sin(t * 0.37 + i * 2.3)));
+    const al = 0.35 + 0.65 * Math.abs(Math.sin(t * 2.2 + i));
+    const fg = ctx.createRadialGradient(x, y, 0, x, y, 9);
+    fg.addColorStop(0, 'rgba(220,255,140,' + al + ')'); fg.addColorStop(1, 'rgba(220,255,140,0)');
+    ctx.fillStyle = fg; ctx.fillRect(x - 9, y - 9, 18, 18);
   }
   ctx.globalAlpha = 1;
 }
@@ -2403,20 +2506,18 @@ const IS_NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && wi
 
 // Prix de repli. En production, afficher ceux renvoyés par Google Play.
 const EUR = {
-  welcome:'2,99 €',
-  mawaba_200:'1,99 €', mawaba_500:'4,99 €', mawaba_1000:'9,99 €',
-  mawaba_2500:'19,99 €', mawaba_6000:'39,99 €', mawaba_15000:'79,99 €',
-  pw_all3:'3,49 €', pw_bomb5:'0,99 €', pw_multi5:'1,29 €', pw_time5:'0,99 €', pw_ammo5:'0,99 €',
-  gun_g0:'2,99 €', gun_g2:'5,99 €', gun_g3:'8,99 €', gun_g4:'9,99 €', gun_g5:'17,99 €', gun_g6:'19,99 €', gun_g7:'14,99 €',
-  char_c0:'6,99 €', char_c2:'5,99 €', char_c3:'4,99 €', char_c4:'8,99 €', char_c5:'11,99 €', char_c6:'9,99 €', char_c7:'13,99 €'
+  welcome:'1,49 €',
+  mawaba_300:'0,99 €', mawaba_800:'1,99 €', mawaba_2000:'4,99 €', mawaba_5500:'9,99 €', mawaba_16000:'19,99 €',
+  pw_all3:'1,99 €', pw_bomb5:'0,49 €', pw_multi5:'0,69 €', pw_time5:'0,49 €', pw_ammo5:'0,49 €',
+  gun_g0:'0,99 €', gun_g2:'1,99 €', gun_g3:'2,99 €', gun_g4:'3,49 €', gun_g5:'5,99 €', gun_g6:'6,49 €', gun_g7:'4,99 €',
+  char_c0:'2,49 €', char_c2:'1,99 €', char_c3:'1,49 €', char_c4:'2,99 €', char_c5:'3,99 €', char_c6:'3,49 €', char_c7:'4,49 €'
 };
 const PACKS = [
-  {id:'mawaba_200',   amount:200,   bonus:0},
-  {id:'mawaba_500',   amount:500,   bonus:0},
-  {id:'mawaba_1000',  amount:1000,  bonus:0},
-  {id:'mawaba_2500',  amount:2500,  bonus:250},
-  {id:'mawaba_6000',  amount:6000,  bonus:1000},
-  {id:'mawaba_15000', amount:15000, bonus:5000}
+  {id:'mawaba_300',   amount:300,   bonus:0},
+  {id:'mawaba_800',   amount:800,   bonus:0},
+  {id:'mawaba_2000',  amount:2000,  bonus:0},
+  {id:'mawaba_5500',  amount:5000,  bonus:500},
+  {id:'mawaba_16000', amount:12000, bonus:4000}
 ];
 // Récompenses par vidéos : peu par vidéo, beaucoup de vidéos (revenus publicitaires faibles)
 const OFFERS = [
