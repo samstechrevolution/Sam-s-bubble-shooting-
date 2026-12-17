@@ -130,6 +130,31 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#050810;
 .pop-card p{margin:0 0 14px;color:#9fb3d9;font-size:14px;line-height:1.5;}
 .reward{font-size:30px;font-weight:900;color:#ffd43b;margin:10px 0;
   text-shadow:0 0 20px rgba(255,212,59,.5);}
+#scrMenu > .burger{position:absolute;top:14px;left:14px;z-index:5;width:48px;height:48px;border-radius:14px;
+  border:1px solid rgba(255,255,255,.2);background:rgba(10,16,40,.7);color:#fff;font-size:24px;line-height:1;cursor:pointer;}
+#scrMenu > .menu-coins{position:absolute;top:20px;right:16px;z-index:5;}
+.play{width:210px;height:210px;border-radius:50%;border:none;margin:34px auto 0;font-size:34px;font-weight:900;
+  letter-spacing:2px;line-height:1.15;color:#fff;cursor:pointer;
+  background:radial-gradient(circle at 35% 30%,#ff9aae,#ff3d6e 45%,#b3123c);
+  box-shadow:0 0 0 8px rgba(255,255,255,.08),0 0 40px rgba(255,61,110,.6),0 10px 0 #7a0a27;
+  animation:playPulse 2s ease-in-out infinite;}
+.play:active{transform:translateY(6px);}
+@keyframes playPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+#drawerBg{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .25s;}
+#drawerBg.on{opacity:1;pointer-events:auto;}
+#drawer{position:fixed;top:0;bottom:0;left:0;width:min(82vw,320px);z-index:51;transform:translateX(-105%);
+  transition:transform .28s ease;background:linear-gradient(180deg,#1a2352,#0a0f2a);
+  border-right:1px solid rgba(255,255,255,.12);padding:20px 14px;overflow-y:auto;}
+#drawer.on{transform:none;}
+.dr-title{font-size:20px;font-weight:900;color:#ffd43b;margin:6px 4px 14px;}
+.dr-item{display:block;width:100%;padding:14px;margin:6px 0;border:none;border-radius:14px;
+  background:rgba(255,255,255,.07);color:#fff;font-size:16px;font-weight:700;text-align:left;cursor:pointer;}
+#info{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.65);padding:18px;}
+#info.on{display:flex;}
+.info-card{width:100%;max-width:420px;max-height:82vh;overflow-y:auto;background:#12193f;border-radius:20px;padding:20px;color:#dbe6ff;}
+.info-card h3{margin:0 0 10px;color:#ffd43b;}
+.info-card p,.info-card li{font-size:14px;line-height:1.5;margin:6px 0;}
+.info-card ul{padding-left:18px;margin:6px 0;}
 </style>
 </head>
 <body>
@@ -147,16 +172,13 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#050810;
 </div>
 
 <div id="scrMenu" class="screen active">
-  <div style="flex:1;display:flex;flex-direction:column;justify-content:center;">
+  <button class="burger" id="btnBurger" aria-label="Menu">☰</button>
+  <div class="coins menu-coins">🪙 <span id="menuCoins">0</span></div>
+  <div style="flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;">
     <h1>MAWABA BLAST</h1>
     <div class="sub">Tire · Aligne · Fais tomber</div>
-    <div class="topbar" style="justify-content:center;">
-      <div class="coins">🪙 <span id="menuCoins">0</span> mawaba</div>
-    </div>
-    <button class="btn primary" onclick="openLevels()">▶ JOUER</button>
-    <button class="btn gold" onclick="openShop()">🛒 BOUTIQUE</button>
-    <button class="btn small" id="btnSound">🔊 Son</button>
-    <div id="imgLoad" style="font-size:12px;color:#ffb347;margin-top:10px;min-height:16px;"></div>
+    <button class="play" onclick="openLevels()">▶<br>JOUER</button>
+    <div id="imgLoad" style="font-size:12px;color:#ffb347;margin-top:26px;min-height:16px;"></div>
   </div>
 </div>
 
@@ -182,6 +204,20 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#050810;
   </div>
   <div id="shopList" style="padding-bottom:24px;"></div>
 </div>
+
+<div id="drawerBg"></div>
+<div id="drawer">
+  <div class="dr-title">☰ Menu</div>
+  <button class="dr-item" data-act="shop">🛒 Boutique</button>
+  <button class="dr-item" data-act="rules">📖 Règles du jeu</button>
+  <button class="dr-item" data-act="stats">📊 Statistiques</button>
+  <button class="dr-item" id="btnSound">🔊 Son</button>
+  <button class="dr-item" data-act="save">💾 Sauvegarde</button>
+  <button class="dr-item" data-act="install">📲 Installer l'application</button>
+  <button class="dr-item" data-act="privacy">🔒 Confidentialité</button>
+  <button class="dr-item" data-act="about">ℹ️ À propos</button>
+</div>
+<div id="info"><div class="info-card"><h3 id="infoTitle"></h3><div id="infoBody"></div><button class="btn primary small" id="infoClose">Fermer</button></div></div>
 
 <div id="popup">
   <div class="pop-card">
@@ -278,6 +314,7 @@ const POWERS = [
 ];
 
 const MAX_LEVEL = 45;
+const SPD = 1.8;   // vitesse des boules (1 = ancienne vitesse)
 const COLS = 14;
 const MAX_ROWS = 14;
 const SQRT3 = Math.sqrt(3);
@@ -688,11 +725,11 @@ function windStrength(){ return game.def.wind || 0; }
 function snowStrength(){ return game.def.snow || 0; }
 function rainStrength(){ return game.def.rain || 0; }
 function rainK(){
-  return rainStrength() * 2.2 * (1 - Math.min(0.7, effectivePower() / 14)) * (1 - (charMods().rain || 0));
+  return rainStrength() * 2.2 * SPD * (1 - Math.min(0.7, effectivePower() / 14)) * (1 - (charMods().rain || 0));
 }
 function windAccelNow(){
   return windStrength() * (1 - Math.min(0.92, effectivePrecision() / 12))
-         * (1 - (charMods().wind || 0)) * 300 * game.def.windDir;
+         * (1 - (charMods().wind || 0)) * 300 * SPD * SPD * game.def.windDir;
 }
 
 /* ==========================================================
@@ -708,7 +745,7 @@ function shootWithType(){
   const gun = currentGun();
   const prec = effectivePrecision();
   const pow  = effectivePower();
-  const speed = 460 + pow * 46;
+  const speed = (460 + pow * 46) * SPD;
   const spread = Math.max(0, 10 - prec) * 0.004;
 
   const baseAng = game.aimAngle;
@@ -993,8 +1030,8 @@ function updateProjectiles(dt){
   const windAccel = windAccelNow();
   const rk = rainK();
 
-  const snowRate = snowStrength() * (0.5 + snowStrength() * 1.5)
-                   * (1 - (charMods().cold || 0));
+  const snowRate = (snowStrength() * (0.5 + snowStrength() * 1.5)
+                   * (1 - (charMods().cold || 0))) * SPD;
 
   for(let i=game.projectiles.length-1;i>=0;i--){
     const p = game.projectiles[i];
@@ -1011,7 +1048,7 @@ function updateProjectiles(dt){
       p.y += p.vy * sdt;
       if(rk > 0){
         const f = Math.exp(-rk * sdt); p.vx *= f; p.vy *= f;
-        if(Math.hypot(p.vx, p.vy) < 140){
+        if(Math.hypot(p.vx, p.vy) < 140 * SPD){
           game.falling.push({x:p.x, y:p.y, vx:0, vy:60, color:p.color, r:R});
           game.floats.push({x:p.x, y:p.y, text:'💧 TROP LENTE', t:0, color:'#8ecbff'});
           Snd.splash();
@@ -1388,7 +1425,7 @@ function drawParticles(){
 
 function drawTrajectory(){
   const ang = game.aimAngle;
-  const speed = 460 + effectivePower() * 46;
+  const speed = (460 + effectivePower() * 46) * SPD;
   const windAccel = windAccelNow();
   const rk = rainK();
 
@@ -1405,7 +1442,7 @@ function drawTrajectory(){
     y += vy * dt;
     if(rk > 0){
       const f = Math.exp(-rk * dt); vx *= f; vy *= f;
-      if(Math.hypot(vx, vy) < 140){ ctx.globalAlpha = 1; ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('💧', x, y); break; }
+      if(Math.hypot(vx, vy) < 140 * SPD){ ctx.globalAlpha = 1; ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('💧', x, y); break; }
     }
     if(x - R < 0){ x = R; vx = Math.abs(vx); }
     if(x + R > W){ x = W - R; vx = -Math.abs(vx); }
@@ -2214,6 +2251,81 @@ function toggleSound(){
 $('btnSound').onclick = toggleSound;
 $('popSound').onclick = toggleSound;
 
+/* ---------- MENU ☰ ---------- */
+function openDrawer(on){ $('drawer').classList.toggle('on', on); $('drawerBg').classList.toggle('on', on); }
+function showInfo(title, html){ $('infoTitle').textContent = title; $('infoBody').innerHTML = html; $('info').classList.add('on'); }
+function closeInfo(){ $('info').classList.remove('on'); }
+
+function showRules(){
+  showInfo('Règles du jeu', `<ul>
+    <li>Vise avec le doigt, relâche pour tirer. Aligne <b>3 boules ou plus</b> de la même couleur pour les faire éclater.</li>
+    <li>Les boules qui ne tiennent plus au plafond tombent aussi.</li>
+    <li>Touche la boule <b>« ⇄ SUIVANT »</b> pour l'échanger avec celle du fusil.</li>
+    <li>Tu perds si le <b>temps (90 s)</b> est écoulé, s'il ne reste <b>plus de boules à tirer</b>, ou si les boules touchent la ligne rouge.</li>
+    <li><b>Pouvoirs</b> : 💣 bombe, 🌈 boule multicolore, ⏳ +20 secondes, ➕ +5 boules.</li>
+    <li><b>Météo</b> : 💨 le vent dévie (précision), ❄ la neige gèle les boules (puissance), 🌧 la pluie les ralentit (puissance).</li>
+    <li>Un niveau sur 5 est moyen, un sur 10 est difficile. Les niveaux 15, 30 et 45 sont des <b>tempêtes boss</b> 👑.</li>
+    <li>Gagne des mawaba 🪙 pour acheter fusils, personnages et pouvoirs en boutique.</li>
+  </ul>`);
+}
+function showStats(){
+  showInfo('Statistiques', `<p>🏁 Niveau atteint : <b>${save.level}</b> / ${MAX_LEVEL}</p>
+    <p>🪙 Mawaba : <b>${save.mawaba}</b></p>
+    <p>🔫 Fusils : <b>${save.guns.length}</b> / ${GUNS.length}</p>
+    <p>🧍 Personnages : <b>${save.chars.length}</b> / ${CHARS.length}</p>`);
+}
+function showPrivacy(){
+  showInfo('Confidentialité', `<p>Mawaba Blast fonctionne entièrement sur ton téléphone. Le jeu ne crée pas de compte, ne contient aucune publicité et ne collecte aucune donnée personnelle.</p>
+    <p>Ta progression (mawaba, niveaux, achats, réglage du son) est enregistrée uniquement dans le stockage local de ton navigateur. Effacer les données du navigateur la supprime.</p>
+    <p>Le jeu est hébergé sur GitHub Pages : comme tout hébergeur, GitHub peut conserver des journaux techniques (par exemple l'adresse IP) selon sa propre politique de confidentialité.</p>`);
+}
+function showAbout(){
+  showInfo('À propos', `<p><b>Mawaba Blast</b> · version 1.0</p><p>Un jeu de tir de boules colorées avec tempêtes de vent, de neige et de pluie.</p><p>Créé avec l'aide de Claude (Anthropic).</p>`);
+}
+function exportSave(){
+  const code = btoa(unescape(encodeURIComponent(JSON.stringify(save))));
+  const ok = () => { $('svMsg').textContent = '✅ Code copié !'; };
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(ok, () => prompt('Copie ce code :', code));
+  else prompt('Copie ce code :', code);
+}
+function importSave(){
+  const code = prompt('Colle ton code de sauvegarde :');
+  if(!code) return;
+  try{
+    const d = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));
+    if(typeof d.mawaba !== 'number' || !Array.isArray(d.guns)) throw new Error('code');
+    save = Object.assign(defaultSave(), d); writeSave(); refreshCoins();
+    $('svMsg').textContent = '✅ Sauvegarde restaurée.';
+  }catch(e){ $('svMsg').textContent = '❌ Code invalide.'; }
+}
+function resetSave(){
+  if(!confirm('Effacer toute ta progression ? Cette action est définitive.')) return;
+  save = defaultSave(); writeSave(); refreshCoins();
+  $('svMsg').textContent = '✅ Progression effacée.';
+}
+function showSave(){
+  showInfo('Sauvegarde', `<p>Ta progression est enregistrée sur ce téléphone. Copie ton code pour la garder en sécurité ou la transférer sur un autre appareil.</p>
+    <button class="btn gold small" id="svCopy">📋 Copier mon code</button>
+    <button class="btn small" id="svLoad">📥 Restaurer depuis un code</button>
+    <button class="btn small" id="svReset" style="background:#7a1f2b;color:#fff;">🗑 Tout effacer</button>
+    <p id="svMsg" style="color:#7fe3a0;min-height:18px;"></p>`);
+  $('svCopy').onclick = exportSave; $('svLoad').onclick = importSave; $('svReset').onclick = resetSave;
+}
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+function installApp(){
+  if(installEvt){ installEvt.prompt(); installEvt = null; return; }
+  showInfo("Installer l'application", `<p>Dans Chrome : touche <b>⋮</b> puis <b>« Installer l'application »</b> (ou « Ajouter à l'écran d'accueil »).</p><p>Le jeu s'ouvrira alors en plein écran, comme une vraie application.</p>`);
+}
+const DRAWER_ACTS = {shop: openShop, rules: showRules, stats: showStats, save: showSave, privacy: showPrivacy, install: installApp, about: showAbout};
+document.querySelectorAll('.dr-item[data-act]').forEach(b => {
+  b.onclick = () => { openDrawer(false); DRAWER_ACTS[b.dataset.act](); };
+});
+$('btnBurger').onclick = () => openDrawer(true);
+$('drawerBg').onclick = () => openDrawer(false);
+$('infoClose').onclick = closeInfo;
+$('info').onclick = e => { if(e.target === $('info')) closeInfo(); };
+
 function init(){
   loadSave();
   Snd.setMute(!!save.mute);
@@ -2226,7 +2338,7 @@ function init(){
 
   document.addEventListener('gesturestart', e => e.preventDefault());
   document.addEventListener('pointerdown', () => Snd.unlock());
-  document.addEventListener('click', e => { if(e.target.closest('.btn,.tab,.buy-btn,.lv:not(.locked)')) Snd.click(); });
+  document.addEventListener('click', e => { if(e.target.closest('.btn,.tab,.buy-btn,.dr-item,.play,.burger,.lv:not(.locked)')) Snd.click(); });
   document.addEventListener('visibilitychange', () => {
     Snd.visible(!document.hidden);
     if(document.hidden && game && running && !game.over) $('btnPause').click();
