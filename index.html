@@ -155,8 +155,10 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#050810;
 .info-card h3{margin:0 0 10px;color:#ffd43b;}
 .info-card p,.info-card li{font-size:14px;line-height:1.5;margin:6px 0;}
 .info-card ul{padding-left:18px;margin:6px 0;}
-.tabs{overflow-x:auto;}
-.tab{white-space:nowrap;padding:10px 7px;font-size:12px;}
+.tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;overflow:visible;}
+.tab{grid-column:span 2;text-align:center;white-space:nowrap;padding:11px 4px;font-size:13px;}
+.tab[data-tab="packs"]{grid-column:1 / span 3;}
+.tab[data-tab="videos"]{grid-column:4 / span 3;}
 .si-action{display:flex;flex-direction:column;gap:6px;}
 .buy-btn.eur{background:linear-gradient(180deg,#5ee08a,#22a75a);color:#04210f;box-shadow:0 3px 0 #15703b;}
 #adSim{position:fixed;inset:0;z-index:70;background:#000;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;}
@@ -1954,11 +1956,11 @@ function drawShooter(){
 
   c.save(); c.translate(px, py); c.rotate(ang);
   if(Math.abs(ang) > Math.PI/2) c.scale(1,-1);
-  drawGun(c, gun, s, game.pendingMulti ? -1 : game.current);
+  drawGun(c, gun, s * 0.8, game.pendingMulti ? -1 : game.current);
   c.restore();
 
   const dx = Math.cos(ang), dy = Math.sin(ang);
-  const hands = [[px + dx*4*s, py + dy*4*s], [px + dx*32*s, py + dy*32*s]];
+  const hands = [[px + dx*4*s, py + dy*4*s], [px + dx*24*s, py + dy*24*s]];
   const shoulders = [[px + 21*s, py - 14*s], [px - 21*s, py - 14*s]];
   c.save();
   for(let i=0;i<(cim ? 0 : 2);i++){
@@ -1978,7 +1980,7 @@ function drawShooter(){
 function drawGun(c, g, s, colIdx){
   const im = IMG[g.id];
   if(im){
-    const w = 70 + g.power*3, h = w * im.height / im.width;
+    const w = 44 + g.power*1.4, h = w * im.height / im.width;
     c.save(); c.scale(s, s); c.drawImage(im, -w*0.14, -h/2, w, h); drawOrb(c, w*0.3, colIdx, g.glow); c.restore();
     return;
   }
