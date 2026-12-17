@@ -314,7 +314,7 @@ const POWERS = [
 ];
 
 const MAX_LEVEL = 45;
-const SPD = 1.8;   // vitesse des boules (1 = ancienne vitesse)
+const SPD = 2.6;   // vitesse des boules (1 = ancienne vitesse)
 const COLS = 14;
 const MAX_ROWS = 14;
 const SQRT3 = Math.sqrt(3);
@@ -1434,15 +1434,17 @@ function drawTrajectory(){
   let vx = Math.cos(ang) * speed;
   let vy = Math.sin(ang) * speed;
 
-  const dt = 0.016;
-  ctx.save();
-  for(let i=0;i<90;i++){
+  const pts = [[x, y]];
+  let dropAt = null;
+  const stepLen = Math.max(4, R * 0.5);
+  for(let i=0;i<500;i++){
+    const dt = stepLen / Math.max(60, Math.hypot(vx, vy));
     vx += windAccel * dt;
     x += vx * dt;
     y += vy * dt;
     if(rk > 0){
       const f = Math.exp(-rk * dt); vx *= f; vy *= f;
-      if(Math.hypot(vx, vy) < 140 * SPD){ ctx.globalAlpha = 1; ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('💧', x, y); break; }
+      if(Math.hypot(vx, vy) < 140 * SPD){ dropAt = [x, y]; break; }
     }
     if(x - R < 0){ x = R; vx = Math.abs(vx); }
     if(x + R > W){ x = W - R; vx = -Math.abs(vx); }
@@ -1458,16 +1460,29 @@ function drawTrajectory(){
         if(Math.hypot(x-cp.x, y-cp.y) < cf){ hit = true; break; }
       }
     }
+    pts.push([x, y]);
     if(hit) break;
-
-    if(i % 4 === 0){
-      ctx.globalAlpha = 0.55 * (1 - i/90);
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(x, y, Math.max(1.5, R*0.10), 0, Math.PI*2);
-      ctx.fill();
-    }
   }
+
+  const rainbow = game.pendingMulti;
+  const base = game.pendingBomb ? '#ffb347' : (rainbow ? '#ffffff' : COLORS[game.current % COLORS.length].main);
+  const chunk = 5, total = Math.ceil((pts.length - 1) / chunk);
+  ctx.save();
+  ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
+  for(let k=0;k<total;k++){
+    const a = k * chunk, b = Math.min(pts.length - 1, a + chunk);
+    const col = rainbow ? 'hsl(' + ((k * 22) % 360) + ',95%,62%)' : base;
+    ctx.shadowColor = col; ctx.shadowBlur = 10;
+    ctx.strokeStyle = col; ctx.lineWidth = 4;
+    ctx.globalAlpha = Math.max(0.3, 0.95 - 0.6 * (k / total));
+    ctx.beginPath(); ctx.moveTo(pts[a][0], pts[a][1]);
+    for(let j=a+1;j<=b;j++) ctx.lineTo(pts[j][0], pts[j][1]);
+    ctx.stroke();
+  }
+  ctx.shadowBlur = 0; ctx.globalAlpha = 0.9;
+  const end = dropAt || pts[pts.length - 1];
+  if(dropAt){ ctx.font = '18px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('💧', end[0], end[1]); }
+  else { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(end[0], end[1], R*0.5, 0, Math.PI*2); ctx.stroke(); }
   ctx.restore();
 }
 
@@ -1555,13 +1570,18 @@ function updateImgStatus(){
   if(sl && sl.offsetParent !== null) renderShop();
 }
 
+const IMG_VER = 0;   // mets 1, 2, 3… si tu remplaces une image du même nom
 function loadImgs(){
-  const exts = ['png', 'PNG', 'jpg', 'JPG', 'jpeg', 'JPEG'], dirs = ['img/', ''];
-  const load = (id, kind, done) => {
+  const exts = ['png', 'jpg', 'PNG', 'JPG', 'jpeg', 'JPEG'], dirs = ['', 'img/'];
+  const load = (id, kind, done, attempt) => {
+    const q = attempt > 0 ? '?r=' + attempt : (IMG_VER ? '?v=' + IMG_VER : '');
     const list = [];
-    dirs.forEach(d => exts.forEach(e => list.push([d + id + '.' + e, e])));
+    dirs.forEach(d => exts.forEach(e => list.push([d + id + '.' + e + q, e])));
     const tryNext = i => {
-      if(i >= list.length){ IMGSTATE[id] = 'fail'; updateImgStatus(); done(); return; }
+      if(i >= list.length){
+        if(attempt < 3){ setTimeout(() => load(id, kind, done, attempt + 1), 2000 * (attempt + 1)); return; }
+        IMGSTATE[id] = 'fail'; updateImgStatus(); done(); return;
+      }
       const im = new Image();
       im.onload = () => {
         IMG[id] = prepImage(im, kind, !/png/i.test(list[i][1]));
@@ -1577,7 +1597,7 @@ function loadImgs(){
   const pump = () => {
     if(next >= jobs.length) return;
     const id = jobs[next++];
-    load(id, id[0] === 'c' ? 'char' : 'gun', pump);
+    load(id, id[0] === 'c' ? 'char' : 'gun', pump, 0);
   };
   updateImgStatus();
   for(let k=0;k<3;k++) pump();
