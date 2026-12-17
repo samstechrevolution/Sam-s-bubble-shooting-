@@ -155,6 +155,13 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#050810;
 .info-card h3{margin:0 0 10px;color:#ffd43b;}
 .info-card p,.info-card li{font-size:14px;line-height:1.5;margin:6px 0;}
 .info-card ul{padding-left:18px;margin:6px 0;}
+.tabs{overflow-x:auto;}
+.tab{white-space:nowrap;padding:10px 7px;font-size:12px;}
+.si-action{display:flex;flex-direction:column;gap:6px;}
+.buy-btn.eur{background:linear-gradient(180deg,#5ee08a,#22a75a);color:#04210f;box-shadow:0 3px 0 #15703b;}
+#adSim{position:fixed;inset:0;z-index:70;background:#000;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;}
+#adSim.on{display:flex;}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:80;background:#12301f;color:#7fe3a0;padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;box-shadow:0 4px 20px rgba(0,0,0,.5);}
 </style>
 </head>
 <body>
@@ -201,6 +208,8 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#050810;
     <div class="tab on" data-tab="guns">🔫 Fusils</div>
     <div class="tab" data-tab="chars">🧍 Persos</div>
     <div class="tab" data-tab="powers">⚡ Pouvoirs</div>
+    <div class="tab" data-tab="packs">💎 Packs</div>
+    <div class="tab" data-tab="videos">🎬 Gratuit</div>
   </div>
   <div id="shopList" style="padding-bottom:24px;"></div>
 </div>
@@ -213,11 +222,12 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#050810;
   <button class="dr-item" data-act="stats">📊 Statistiques</button>
   <button class="dr-item" id="btnSound">🔊 Son</button>
   <button class="dr-item" data-act="save">💾 Sauvegarde</button>
-  <button class="dr-item" data-act="install">📲 Installer l'application</button>
   <button class="dr-item" data-act="privacy">🔒 Confidentialité</button>
   <button class="dr-item" data-act="about">ℹ️ À propos</button>
 </div>
 <div id="info"><div class="info-card"><h3 id="infoTitle"></h3><div id="infoBody"></div><button class="btn primary small" id="infoClose">Fermer</button></div></div>
+
+<div id="adSim"><div style="font-size:40px;">🎬</div><div style="font-size:18px;font-weight:800;margin-top:8px;">Vidéo publicitaire</div><div style="font-size:12px;opacity:.7;">(simulation – mode test)</div><div id="adSimT" style="font-size:54px;font-weight:900;margin-top:16px;">5</div></div>
 
 <div id="popup">
   <div class="pop-card">
@@ -225,6 +235,7 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#050810;
     <p id="popText"></p>
     <div class="reward" id="popReward"></div>
     <button class="btn primary" id="popBtn">Continuer</button>
+    <button class="btn gold small" id="popDouble" style="display:none;">🎬 Doubler</button>
     <button class="btn small" id="popMenu">☰ Niveaux</button>
     <button class="btn small" id="popSound">🔊 Son</button>
   </div>
@@ -275,9 +286,9 @@ const GUNS = [
 ];
 
 const CHARS = [
-  {id:'c0', name:'Aura', title:'La Marchande Dorée', price:1200,
-   desc:"+25% de mawaba gagnés à chaque niveau terminé.",
-   color:'#3b3b3b', accent:'#ffd54f', mods:{mawaba:0.25}},
+  {id:'c0', name:'Aura', title:'La Tireuse Dorée', price:1200,
+   desc:"+3 boules supplémentaires à chaque niveau.",
+   color:'#3b3b3b', accent:'#ffd54f', mods:{ammo:3}},
   {id:'c1', name:'Rayan', title:'Le Capitaine', price:0,
    desc:"Aucun bonus. Le héros de départ.",
    color:'#c62828', accent:'#ffcdd2', mods:{}},
@@ -314,7 +325,8 @@ const POWERS = [
 ];
 
 const MAX_LEVEL = 45;
-const SPD = 2.6;   // vitesse des boules (1 = ancienne vitesse)
+const SPD = 2.6;
+const REWARD = 5;   // mawaba gagnés à chaque niveau réussi   // vitesse des boules (1 = ancienne vitesse)
 const COLS = 14;
 const MAX_ROWS = 14;
 const SQRT3 = Math.sqrt(3);
@@ -334,7 +346,9 @@ function defaultSave(){
     powers:{bomb:1, multi:1, time:1, ammo:1},
     level: 1,
     best: {},
-    mute: false
+    mute: false,
+    welcomeDone: false,
+    daily: {d:'', o:{}}
   };
 }
 
@@ -612,6 +626,8 @@ function startLevel(n){
     falling: [],
     particles: [],
     pops: [],
+    fx: [],
+    shake: 0,
     floats: [],
     score: 0,
     timeLeft: def.time * (1 + (mods.time || 0)),
@@ -639,7 +655,7 @@ function startLevel(n){
 
   game.shooter = { x: W/2, y: shooterY };
   initWeather(def);
-  game.ammo = estimateShots() + TIER_BONUS[def.tier];
+  game.ammo = estimateShots() + TIER_BONUS[def.tier] + Math.round(charMods().ammo || 0);
   game.zeroT = 0;
   game.floats.push({x: W/2, y: H*0.42, text: 'NIVEAU ' + n + ' · ' + (def.boss ? 'BOSS TEMPÊTE' : TIER_NAME[def.tier]) + ' ' + weatherIcons(def), t: 0, color: '#ffd43b'});
 
@@ -664,8 +680,8 @@ function initWeather(def){
   const hasWind = def.wind > 0;
   const hasSnow = def.snow > 0;
   if(def.rain > 0){
-    for(let i=0;i<Math.round(60 + def.rain*90);i++){
-      game.particles.push({type:'rain', x: Math.random()*W, y: Math.random()*H, len: 10 + Math.random()*14, sp: 700 + Math.random()*500, a: 0.25 + Math.random()*0.35});
+    for(let i=0;i<Math.round(110 + def.rain*190);i++){
+      game.particles.push({type:'rain', x: Math.random()*W, y: Math.random()*H, len: 16 + Math.random()*22, sp: 700 + Math.random()*500, a: 0.5 + Math.random()*0.35});
     }
   }
 
@@ -676,19 +692,19 @@ function initWeather(def){
         x: Math.random()*W, y: Math.random()*H,
         len: 30 + Math.random()*70,
         sp: 220 + Math.random()*380,
-        a: 0.05 + Math.random()*0.16
+        a: 0.2 + Math.random()*0.3
       });
     }
   }
   if(hasSnow){
-    for(let i=0;i<70;i++){
+    for(let i=0;i<Math.round(110 + def.snow*140);i++){
       game.particles.push({
         type:'snow',
         x: Math.random()*W, y: Math.random()*H,
-        r: 1 + Math.random()*2.6,
+        r: 2 + Math.random()*3.4,
         sp: 40 + Math.random()*90,
         ph: Math.random()*Math.PI*2,
-        a: 0.35 + Math.random()*0.5
+        a: 0.65 + Math.random()*0.35
       });
     }
   }
@@ -848,6 +864,100 @@ function sameColorGroup(r,c,color){
   return out;
 }
 
+/* ==========================================================
+   EFFETS SPÉCIAUX
+   ========================================================== */
+function spawnExplosion(x, y, rad){
+  const add = o => game.fx.push(o);
+  add({type:'flash', x, y, r: rad*1.7, t:0, max:0.25});
+  add({type:'ring', x, y, r: rad*1.3, t:0, max:0.5});
+  add({type:'ring', x, y, r: rad*0.95, t:-0.1, max:0.5});
+  for(let i=0;i<70;i++){
+    const a = Math.random()*Math.PI*2, d = Math.sqrt(Math.random())*rad;
+    add({type:'fire', x: x + Math.cos(a)*d, y: y + Math.sin(a)*d, vx: Math.cos(a)*(40 + Math.random()*120), vy: -30 - Math.random()*150, r: 12 + Math.random()*18, t:0, max: 0.5 + Math.random()*0.6});
+  }
+  for(let i=0;i<40;i++){
+    const a = Math.random()*Math.PI*2, s = 200 + Math.random()*450;
+    add({type:'spark', x, y, vx: Math.cos(a)*s, vy: Math.sin(a)*s, r: 2 + Math.random()*2.5, t:0, max: 0.5 + Math.random()*0.6});
+  }
+  for(let i=0;i<16;i++){
+    const a = Math.random()*Math.PI*2, d = Math.random()*rad*0.8;
+    add({type:'smoke', x: x + Math.cos(a)*d, y: y + Math.sin(a)*d, vx: (Math.random() - 0.5)*40, vy: -40 - Math.random()*60, r: 14 + Math.random()*14, t:0, max: 0.9 + Math.random()*0.7});
+  }
+  game.shake = 0.45;
+}
+
+function spawnPop(x, y, color, n){
+  const col = color === -1 ? '#ffffff' : COLORS[color % COLORS.length].main;
+  for(let i=0;i<n;i++){
+    const a = Math.random()*Math.PI*2, s = 90 + Math.random()*200;
+    game.fx.push({type:'spark', x, y, vx: Math.cos(a)*s, vy: Math.sin(a)*s - 60, r: 1.8 + Math.random()*1.8, t:0, max: 0.35 + Math.random()*0.3, color: col});
+  }
+}
+
+function updateFx(dt){
+  const fx = game.fx;
+  for(let i=fx.length-1;i>=0;i--){
+    const p = fx[i];
+    p.t += dt;
+    if(p.t > p.max){ fx.splice(i,1); continue; }
+    if(p.t < 0) continue;
+    if(p.type === 'fire' || p.type === 'smoke' || p.type === 'spark'){
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      if(p.type === 'spark') p.vy += 700 * dt;
+      if(p.type === 'fire') p.vy -= 60 * dt;
+      if(p.type === 'smoke') p.vx *= 0.98;
+    }
+  }
+  for(const pr of game.projectiles){
+    if(!pr.active) continue;
+    if(pr.type === 'bomb'){
+      for(let k=0;k<2;k++) fx.push({type:'fire', x: pr.x, y: pr.y, vx: (Math.random() - 0.5)*60, vy: (Math.random() - 0.5)*60 + 40, r: 5 + Math.random()*5, t:0, max: 0.3});
+    } else if(pr.type === 'multi'){
+      fx.push({type:'spark', x: pr.x, y: pr.y, vx: (Math.random() - 0.5)*80, vy: (Math.random() - 0.5)*80, r: 2.4, t:0, max: 0.4, color: 'hsl(' + Math.floor(Math.random()*360) + ',95%,65%)'});
+    }
+  }
+  if(game.shake > 0){
+    game.shake = Math.max(0, game.shake - dt);
+    const a = game.shake * 24;
+    canvas.style.transform = game.shake > 0 ? 'translate(' + ((Math.random() - 0.5)*a) + 'px,' + ((Math.random() - 0.5)*a) + 'px)' : '';
+  }
+}
+
+function drawFx(){
+  ctx.save();
+  for(const p of game.fx){
+    if(p.t < 0) continue;
+    const k = p.t / p.max;
+    if(p.type === 'flash'){
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+      g.addColorStop(0, 'rgba(255,255,220,' + (0.95*(1-k)) + ')');
+      g.addColorStop(0.4, 'rgba(255,170,40,' + (0.6*(1-k)) + ')');
+      g.addColorStop(1, 'rgba(255,80,0,0)');
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
+    } else if(p.type === 'ring'){
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k;
+      ctx.strokeStyle = '#ffb347'; ctx.lineWidth = 6*(1-k) + 1;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r*Math.sqrt(k), 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+    } else if(p.type === 'fire'){
+      const r = p.r * (1 - 0.5*k);
+      const col = k < 0.3 ? '255,240,150' : (k < 0.65 ? '255,150,30' : '220,50,10');
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+      g.addColorStop(0, 'rgba(' + col + ',' + (0.9*(1-k)) + ')'); g.addColorStop(1, 'rgba(' + col + ',0)');
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.fill();
+    } else if(p.type === 'smoke'){
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.35*(1-k);
+      ctx.fillStyle = '#3a3a48'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r*(1+k), 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+    } else if(p.type === 'spark'){
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - k;
+      ctx.fillStyle = p.color || '#ffd27a'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+    }
+  }
+  ctx.restore();
+}
+
 function removeCells(list, scoreMult){
   let removed = 0;
   for(const [r,c] of list){
@@ -855,10 +965,11 @@ function removeCells(list, scoreMult){
     if(!cell) continue;
     const p = cellPos(r,c);
     game.pops.push({x:p.x, y:p.y, t:0, color: cell.color, r: R});
+    spawnPop(p.x, p.y, cell.color, 5);
     game.grid[r][c] = null;
     removed++;
   }
-  if(removed > 0){ game.score += removed * 10 * (scoreMult || 1); Snd.pop(removed); }
+  if(removed > 0){ game.score += removed * 10 * (scoreMult || 1); Snd.pop(removed); if(removed >= 6){ game.floats.push({x: W/2, y: H*0.36, text: 'COMBO ×' + removed + ' 🔥', t:0, color:'#ffd43b'}); game.shake = Math.max(game.shake, 0.2); } }
   return removed;
 }
 
@@ -1003,6 +1114,7 @@ function update(dt){
 }
 
 function updateParticles(dt){
+  updateFx(dt);
   const wind = game.def.windDir;
   for(const p of game.particles){
     if(p.type === 'wind'){
@@ -1103,7 +1215,7 @@ function updateProjectiles(dt){
 
 function handleLanding(p, hitR, hitC){
   if(p.type === 'bomb'){
-    const cx = p.x, cy = p.y, rad = R * 3.6;
+    const cx = p.x, cy = p.y, rad = R * 4.6;
     const toRemove = [];
     for(let r=0;r<MAX_ROWS;r++)
       for(let c=0;c<cellsInRow(r);c++){
@@ -1113,7 +1225,7 @@ function handleLanding(p, hitR, hitC){
       }
     removeCells(toRemove, 1);
     dropFloating();
-    game.floats.push({x:cx, y:cy, text:'💥', t:0, color:'#ffb347'});
+    spawnExplosion(cx, cy, rad);
     Snd.boom();
     checkWin();
     return;
@@ -1170,16 +1282,12 @@ function endLevel(won){
   if(game.over) return;
   game.over = true;
   game.won = won;
+  canvas.style.transform = '';
   running = false;
 
   let earned = 0;
   if(won){
-    const base = 15 + game.level * 3;
-    const perf = Math.floor(game.score / 50);
-    earned = base + perf;
-    earned *= (1 + currentGun().beauty * 0.06);
-    earned *= (1 + (charMods().mawaba || 0));
-    earned = Math.round(earned);
+    earned = REWARD;
 
     if(game.level >= save.level) save.level = Math.min(MAX_LEVEL, game.level + 1);
     const prevBest = save.best[game.level] || 0;
@@ -1198,6 +1306,9 @@ function endLevel(won){
     : (game.timeLeft <= 0 ? "Le temps est écoulé !" : (game.ammo <= 0 ? "Tu n'as plus de bulles !" : "Les bulles ont atteint ton tireur !"));
   $('popReward').textContent = earned > 0 ? `+${earned} 🪙` : '';
   $('popBtn').textContent = won ? 'Suivant →' : 'Réessayer';
+  $('popDouble').style.display = won ? 'block' : 'none';
+  $('popDouble').disabled = false;
+  $('popDouble').textContent = '🎬 Vidéo : doubler (+' + REWARD + ' 🪙)';
 
   $('popBtn').onclick = () => {
     pop.classList.remove('on');
@@ -1290,6 +1401,8 @@ function render(){
     }
   }
 
+  drawFx();
+
   // Ligne de danger
   ctx.save();
   ctx.globalAlpha = 0.25 + Math.sin(performance.now()/400)*0.08;
@@ -1341,7 +1454,7 @@ function render(){
   }
 
   if(rainStrength() > 0){
-    ctx.save(); ctx.globalAlpha = rainStrength() * 0.14; ctx.fillStyle = '#0a1d40'; ctx.fillRect(0,0,W,H); ctx.restore();
+    ctx.save(); ctx.globalAlpha = rainStrength() * 0.22; ctx.fillStyle = '#0a1d40'; ctx.fillRect(0,0,W,H); ctx.restore();
   }
 
   // Indicateur anti-tempête du fusil
@@ -1403,14 +1516,14 @@ function drawParticles(){
   for(const p of game.particles){
     if(p.type === 'wind'){
       ctx.globalAlpha = p.a;
-      ctx.strokeStyle = '#a8c8ff';
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = '#d6e6ff';
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.moveTo(p.x, p.y);
       ctx.lineTo(p.x - game.def.windDir * p.len, p.y);
       ctx.stroke();
     } else if(p.type === 'rain'){
-      ctx.globalAlpha = p.a; ctx.strokeStyle = '#9ec9ff'; ctx.lineWidth = 1.2;
+      ctx.globalAlpha = p.a; ctx.strokeStyle = '#cfe6ff'; ctx.lineWidth = 1.9;
       ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - game.def.windDir * game.def.wind * 5, p.y - p.len); ctx.stroke();
     } else {
       ctx.globalAlpha = p.a;
@@ -1658,7 +1771,7 @@ const Snd = (() => {
       if(n >= 6) for(let i=0;i<4;i++) tone(1000 + i*220, 0.2, 'sine', 0.08, 0.2 + i*0.05);
     },
     drop(n){ tone(700, 0.35, 'sine', 0.1, 0, 120); if(n >= 4) noise(0.25, 0.08, 0.05); },
-    boom(){ noise(0.5, 0.35); tone(140, 0.5, 'sawtooth', 0.2, 0, 40); },
+    boom(){ noise(0.7, 0.5); noise(0.4, 0.3, 0.12); tone(140, 0.5, 'sawtooth', 0.25, 0, 40); tone(70, 0.7, 'sine', 0.4, 0, 28); },
     freeze(){ tone(900, 0.25, 'sine', 0.1, 0, 300); },
     splash(){ noise(0.18, 0.1); tone(300, 0.2, 'sine', 0.08, 0, 120); },
     power(){ tone(600, 0.18, 'sine', 0.12, 0, 1300); },
@@ -2155,6 +2268,7 @@ function renderShop(){
           writeSave(); refreshCoins(); renderShop();
         };
       }
+      if(!owned) addEuroBtn(act, 'gun_' + g.id, g.name);
       list.appendChild(el);
     });
   }
@@ -2195,6 +2309,7 @@ function renderShop(){
           writeSave(); refreshCoins(); renderShop();
         };
       }
+      if(!owned) addEuroBtn(act, 'char_' + c.id, c.name);
       list.appendChild(el);
     });
   }
@@ -2222,9 +2337,13 @@ function renderShop(){
         save.powers[p.id] = (save.powers[p.id] || 0) + 1;
         writeSave(); refreshCoins(); renderShop(); renderPowerBar();
       };
+      addEuroBtn(act, 'pw_' + p.id + '5', p.name + ' ×5', '×5 · ');
       list.appendChild(el);
     });
   }
+
+  else if(shopTab === 'packs') renderPacks(list);
+  else if(shopTab === 'videos') renderVideos(list);
 }
 
 /* ==========================================================
@@ -2239,6 +2358,7 @@ $('btnPause').onclick = () => {
   $('popText').textContent = `Niveau ${game.level}`;
   $('popReward').textContent = '';
   $('popBtn').textContent = 'Reprendre';
+  $('popDouble').style.display = 'none';
   $('popBtn').onclick = () => {
     pop.classList.remove('on');
     running = true;
@@ -2253,6 +2373,7 @@ $('btnPause').onclick = () => {
    ========================================================== */
 
 function quitToLevels(){
+  canvas.style.transform = '';
   $('popup').classList.remove('on');
   $('hud').classList.remove('on');
   running = false;
@@ -2271,6 +2392,196 @@ function toggleSound(){
 $('btnSound').onclick = toggleSound;
 $('popSound').onclick = toggleSound;
 
+/* ==========================================================
+   MONÉTISATION : achats réels et vidéos récompensées
+   (en mode test, tout est simulé ; dans l'APK, on branchera
+    Google Play Billing et AdMob via BillingBridge / AdsBridge)
+   ========================================================== */
+const IS_NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+
+// Prix de repli. En production, afficher ceux renvoyés par Google Play.
+const EUR = {
+  welcome:'2,99 €',
+  mawaba_200:'1,99 €', mawaba_500:'4,99 €', mawaba_1000:'9,99 €',
+  mawaba_2500:'19,99 €', mawaba_6000:'39,99 €', mawaba_15000:'79,99 €',
+  pw_all3:'3,49 €', pw_bomb5:'0,99 €', pw_multi5:'1,29 €', pw_time5:'0,99 €', pw_ammo5:'0,99 €',
+  gun_g0:'2,99 €', gun_g2:'5,99 €', gun_g3:'8,99 €', gun_g4:'9,99 €', gun_g5:'17,99 €', gun_g6:'19,99 €', gun_g7:'14,99 €',
+  char_c0:'6,99 €', char_c2:'5,99 €', char_c3:'4,99 €', char_c4:'8,99 €', char_c5:'11,99 €', char_c6:'9,99 €', char_c7:'13,99 €'
+};
+const PACKS = [
+  {id:'mawaba_200',   amount:200,   bonus:0},
+  {id:'mawaba_500',   amount:500,   bonus:0},
+  {id:'mawaba_1000',  amount:1000,  bonus:0},
+  {id:'mawaba_2500',  amount:2500,  bonus:250},
+  {id:'mawaba_6000',  amount:6000,  bonus:1000},
+  {id:'mawaba_15000', amount:15000, bonus:5000}
+];
+// Récompenses par vidéos : peu par vidéo, beaucoup de vidéos (revenus publicitaires faibles)
+const OFFERS = [
+  {id:'coins', icon:'🪙', name:'20 mawaba',          need:2, max:5, give:{mawaba:20}},
+  {id:'bomb',  icon:'💣', name:'1 Bombe',            need:2, max:2, give:{bomb:1}},
+  {id:'time',  icon:'⏳', name:'1 Sablier (+20 s)',  need:2, max:2, give:{time:1}},
+  {id:'ammo',  icon:'➕', name:'1 Munitions (+5)',   need:2, max:2, give:{ammo:1}},
+  {id:'multi', icon:'🌈', name:'1 Caméléon',         need:3, max:1, give:{multi:1}},
+  {id:'chest', icon:'🎁', name:'Coffre du jour : 100 mawaba + 1 de chaque pouvoir', need:5, max:1, give:{mawaba:100, bomb:1, time:1, ammo:1, multi:1}}
+];
+
+function toast(msg){
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2400);
+}
+
+function todayStr(){ const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function dailyState(id){
+  if(!save.daily || save.daily.d !== todayStr()) save.daily = {d: todayStr(), o: {}};
+  if(!save.daily.o[id]) save.daily.o[id] = {w:0, c:0};
+  return save.daily.o[id];
+}
+
+function giveReward(give){
+  const parts = [];
+  for(const k in give){
+    if(k === 'mawaba'){ save.mawaba += give[k]; parts.push('+' + give[k] + ' 🪙'); }
+    else {
+      save.powers[k] = (save.powers[k] || 0) + give[k];
+      const pw = POWERS.find(p => p.id === k);
+      parts.push('+' + give[k] + ' ' + (pw ? pw.icon : k));
+    }
+  }
+  writeSave(); refreshCoins(); renderPowerBar();
+  return parts.join('  ');
+}
+
+function grantProduct(id){
+  const pk = PACKS.find(p => p.id === id);
+  if(pk) return giveReward({mawaba: pk.amount + pk.bonus});
+  if(id === 'welcome'){ save.welcomeDone = true; return giveReward({mawaba:1500, bomb:3, time:3, ammo:3}); }
+  if(id === 'pw_all3') return giveReward({bomb:3, multi:3, time:3, ammo:3});
+  const m = id.match(/^pw_([a-z]+)5$/);
+  if(m) return giveReward({[m[1]]: 5});
+  if(id.indexOf('gun_') === 0){
+    const g = id.slice(4);
+    if(!save.guns.includes(g)) save.guns.push(g);
+    save.gun = g; writeSave(); return '🔫 Fusil débloqué !';
+  }
+  if(id.indexOf('char_') === 0){
+    const c = id.slice(5);
+    if(!save.chars.includes(c)) save.chars.push(c);
+    save.char = c; writeSave(); return '🧍 Personnage débloqué !';
+  }
+  return '';
+}
+
+const Billing = {
+  buy(id, label){
+    const done = () => { toast(grantProduct(id)); Snd.power(); renderShop(); };
+    if(IS_NATIVE && window.BillingBridge){
+      window.BillingBridge.buy(id).then(ok => { if(ok) done(); }).catch(() => {});
+      return;
+    }
+    if(confirm(`MODE TEST : aucun argent réel.\n\nSimuler l'achat de « ${label} » (${EUR[id]}) ?`)) done();
+  }
+};
+
+const Ads = {
+  show(cb){
+    if(IS_NATIVE && window.AdsBridge){
+      window.AdsBridge.showRewarded().then(ok => cb(!!ok)).catch(() => cb(false));
+      return;
+    }
+    const el = $('adSim'), t = $('adSimT');
+    let s = 5; t.textContent = s; el.classList.add('on');
+    const iv = setInterval(() => {
+      s--; t.textContent = s;
+      if(s <= 0){ clearInterval(iv); el.classList.remove('on'); cb(true); }
+    }, 1000);
+  }
+};
+
+function watchOffer(id){
+  const o = OFFERS.find(x => x.id === id), st = dailyState(id);
+  if(st.c >= o.max) return;
+  Ads.show(ok => {
+    if(!ok) return;
+    st.w++;
+    if(st.w >= o.need){ st.w = 0; st.c++; toast(giveReward(o.give)); Snd.power(); }
+    writeSave(); renderShop();
+  });
+}
+
+$('popDouble').onclick = () => {
+  const b = $('popDouble');
+  b.disabled = true;
+  Ads.show(ok => {
+    if(!ok){ b.disabled = false; return; }
+    save.mawaba += REWARD; writeSave(); refreshCoins();
+    b.style.display = 'none';
+    $('popReward').textContent = '+' + (REWARD * 2) + ' 🪙';
+  });
+};
+
+function addEuroBtn(act, pid, label, prefix){
+  const b = document.createElement('button');
+  b.className = 'buy-btn eur';
+  b.textContent = (prefix || '') + EUR[pid];
+  b.onclick = () => Billing.buy(pid, label);
+  act.appendChild(b);
+}
+
+function shopCard(icon, name, desc){
+  const el = document.createElement('div');
+  el.className = 'shop-item';
+  el.innerHTML = `<div class="si-icon" style="background:linear-gradient(135deg,#2f4a7a,#16233d);display:flex;align-items:center;justify-content:center;font-size:24px;">${icon}</div>
+    <div class="si-body"><div class="si-name">${name}</div><div class="si-desc">${desc}</div></div>
+    <div class="si-action"></div>`;
+  return el;
+}
+
+function testNote(list){
+  if(IS_NATIVE) return;
+  const n = document.createElement('div');
+  n.style.cssText = 'font-size:11px;color:#ffb347;padding:2px 6px 10px;';
+  n.textContent = '🧪 Mode test : achats et vidéos simulés, aucun argent réel.';
+  list.appendChild(n);
+}
+
+function renderPacks(list){
+  testNote(list);
+  if(!save.welcomeDone){
+    const el = shopCard('🎁', 'Offre de bienvenue', '1500 🪙 + 3 💣 + 3 ⏳ + 3 ➕ · une seule fois');
+    addEuroBtn(el.querySelector('.si-action'), 'welcome', 'Offre de bienvenue');
+    list.appendChild(el);
+  }
+  const icons = ['🪙', '🪙', '💰', '💰', '💎', '💎'];
+  PACKS.forEach((p, i) => {
+    const el = shopCard(icons[i], p.amount + ' mawaba', p.bonus ? '+ ' + p.bonus + ' offerts' : 'Pack mawaba');
+    addEuroBtn(el.querySelector('.si-action'), p.id, p.amount + ' mawaba');
+    list.appendChild(el);
+  });
+  const el = shopCard('⚡', 'Pack Pouvoirs', '3 bombes, 3 caméléons, 3 sabliers, 3 munitions');
+  addEuroBtn(el.querySelector('.si-action'), 'pw_all3', 'Pack Pouvoirs');
+  list.appendChild(el);
+}
+
+function renderVideos(list){
+  testNote(list);
+  const intro = document.createElement('div');
+  intro.style.cssText = 'font-size:12px;color:#9fb3d9;padding:0 6px 10px;line-height:1.4;';
+  intro.textContent = 'Regarde des vidéos pour gagner gratuitement. Les récompenses se renouvellent chaque jour.';
+  list.appendChild(intro);
+  OFFERS.forEach(o => {
+    const st = dailyState(o.id);
+    const el = shopCard(o.icon, o.name, '🎬 ' + st.w + '/' + o.need + ' vidéos · aujourd\'hui ' + st.c + '/' + o.max);
+    const b = document.createElement('button');
+    if(st.c >= o.max){ b.className = 'buy-btn poor'; b.textContent = 'Demain'; }
+    else { b.className = 'buy-btn eur'; b.textContent = '🎬 Regarder'; b.onclick = () => watchOffer(o.id); }
+    el.querySelector('.si-action').appendChild(b);
+    list.appendChild(el);
+  });
+}
+
 /* ---------- MENU ☰ ---------- */
 function openDrawer(on){ $('drawer').classList.toggle('on', on); $('drawerBg').classList.toggle('on', on); }
 function showInfo(title, html){ $('infoTitle').textContent = title; $('infoBody').innerHTML = html; $('info').classList.add('on'); }
@@ -2285,7 +2596,7 @@ function showRules(){
     <li><b>Pouvoirs</b> : 💣 bombe, 🌈 boule multicolore, ⏳ +20 secondes, ➕ +5 boules.</li>
     <li><b>Météo</b> : 💨 le vent dévie (précision), ❄ la neige gèle les boules (puissance), 🌧 la pluie les ralentit (puissance).</li>
     <li>Un niveau sur 5 est moyen, un sur 10 est difficile. Les niveaux 15, 30 et 45 sont des <b>tempêtes boss</b> 👑.</li>
-    <li>Gagne des mawaba 🪙 pour acheter fusils, personnages et pouvoirs en boutique.</li>
+    <li>Chaque niveau réussi rapporte <b>5 mawaba</b> 🪙, à dépenser en boutique. Tu peux aussi gagner des récompenses gratuites en regardant des vidéos (onglet 🎬 de la boutique).</li>
   </ul>`);
 }
 function showStats(){
@@ -2295,7 +2606,7 @@ function showStats(){
     <p>🧍 Personnages : <b>${save.chars.length}</b> / ${CHARS.length}</p>`);
 }
 function showPrivacy(){
-  showInfo('Confidentialité', `<p>Mawaba Blast fonctionne entièrement sur ton téléphone. Le jeu ne crée pas de compte, ne contient aucune publicité et ne collecte aucune donnée personnelle.</p>
+  showInfo('Confidentialité', `<p>Mawaba Blast ne crée pas de compte et ne te demande aucune information personnelle. Ta progression reste sur ton téléphone.</p><p><b>Publicités :</b> la version Android peut proposer des vidéos publicitaires facultatives, en échange de mawaba ou de pouvoirs. Elles sont fournies par un partenaire publicitaire, qui peut utiliser l'identifiant publicitaire de ton appareil selon sa propre politique de confidentialité.</p><p><b>Achats :</b> les achats intégrés passent par Google Play. Le jeu ne reçoit ni ne conserve tes informations de paiement.</p>
     <p>Ta progression (mawaba, niveaux, achats, réglage du son) est enregistrée uniquement dans le stockage local de ton navigateur. Effacer les données du navigateur la supprime.</p>
     <p>Le jeu est hébergé sur GitHub Pages : comme tout hébergeur, GitHub peut conserver des journaux techniques (par exemple l'adresse IP) selon sa propre politique de confidentialité.</p>`);
 }
@@ -2331,13 +2642,7 @@ function showSave(){
     <p id="svMsg" style="color:#7fe3a0;min-height:18px;"></p>`);
   $('svCopy').onclick = exportSave; $('svLoad').onclick = importSave; $('svReset').onclick = resetSave;
 }
-let installEvt = null;
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
-function installApp(){
-  if(installEvt){ installEvt.prompt(); installEvt = null; return; }
-  showInfo("Installer l'application", `<p>Dans Chrome : touche <b>⋮</b> puis <b>« Installer l'application »</b> (ou « Ajouter à l'écran d'accueil »).</p><p>Le jeu s'ouvrira alors en plein écran, comme une vraie application.</p>`);
-}
-const DRAWER_ACTS = {shop: openShop, rules: showRules, stats: showStats, save: showSave, privacy: showPrivacy, install: installApp, about: showAbout};
+const DRAWER_ACTS = {shop: openShop, rules: showRules, stats: showStats, save: showSave, privacy: showPrivacy, about: showAbout};
 document.querySelectorAll('.dr-item[data-act]').forEach(b => {
   b.onclick = () => { openDrawer(false); DRAWER_ACTS[b.dataset.act](); };
 });
