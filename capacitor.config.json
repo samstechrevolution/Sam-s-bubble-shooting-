@@ -1,0 +1,9 @@
+{
+  "appId": "com.samstechhouse.mawabablast",
+  "appName": "Mawaba Blast",
+  "webDir": "www",
+  "backgroundColor": "#000000",
+  "android": {
+    "allowMixedContent": false
+  }
+}
