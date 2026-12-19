@@ -164,9 +164,64 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#050810;
 #adSim{position:fixed;inset:0;z-index:70;background:#000;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;}
 #adSim.on{display:flex;}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:80;background:#12301f;color:#7fe3a0;padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;box-shadow:0 4px 20px rgba(0,0,0,.5);}
+
+/* ===== INTRO « SAM'S TECH HOUSE PRÉSENTE » ===== */
+#splash{position:fixed;inset:0;z-index:1000;background:radial-gradient(circle at 50% 40%,#2a0a08,#000 70%);display:flex;align-items:center;justify-content:center;flex-direction:column;overflow:hidden;transition:opacity .6s}
+#splash .orbs{--u:min(1vh,1.9vw);display:flex;flex-direction:column;align-items:center}
+#splash .orb{position:relative;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;margin-top:calc(var(--u)*-3.4);animation:sm-drop .95s cubic-bezier(.2,1.35,.4,1) both;box-shadow:0 0 calc(var(--u)*3) #e1060055}
+#splash .orb:first-child{margin-top:0}
+#splash .orb::before{content:"";position:absolute;inset:-60%;background:conic-gradient(#e10600,#ffd400,#0b0b0b,#e10600,#ffd400,#0b0b0b,#e10600);animation:sm-spin 9s linear infinite}
+#splash .orb:nth-child(even)::before{animation-direction:reverse;animation-duration:12s}
+#splash .orb .in{position:relative;width:84%;height:84%;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+#splash .o1{width:calc(var(--u)*17);height:calc(var(--u)*17);animation-delay:.05s}#splash .o1 .in{background:radial-gradient(circle at 35% 30%,#ffd400,#ff9a00 45%,#e10600)}
+#splash .o2{width:calc(var(--u)*27);height:calc(var(--u)*27);animation-delay:.3s}#splash .o2 .in{background:radial-gradient(circle,#1d1d1d,#000);font:900 calc(var(--u)*3.4)/1.05 system-ui,sans-serif;color:#ffd400;letter-spacing:.04em}#splash .o2 b{color:#fff}
+#splash .o3{width:calc(var(--u)*15);height:calc(var(--u)*15);animation-delay:.55s}#splash .o3 .in{background:radial-gradient(circle at 40% 30%,#ff3b2f,#e10600 60%,#7a0300);font:800 calc(var(--u)*2)/1 system-ui,sans-serif;color:#ffd400;letter-spacing:.22em;padding-left:.22em}
+#splash .o4{width:calc(var(--u)*24);height:calc(var(--u)*24);animation-delay:.8s}#splash .o4 .in{background:linear-gradient(155deg,#ffd400,#e10600 55%,#0b0b0b);font:italic 800 calc(var(--u)*3.6)/1.05 Georgia,serif;color:#fff;text-shadow:0 calc(var(--u)*.3) 0 #000}
+#splash .o1 svg{width:60%}
+@keyframes sm-drop{from{transform:translateY(-110vh) scale(.6);opacity:0}}
+@keyframes sm-spin{to{transform:rotate(360deg)}}
+@keyframes sm-fade{from{opacity:0;transform:translateY(8px)}}
+#splash-start{position:relative;width:78%;max-width:300px;margin-top:calc(min(1vh,1.9vw)*3);padding:16px;border:0;border-bottom:3px solid #7a0300;border-radius:14px;background:linear-gradient(90deg,#e10600,#ffd400);color:#000;font:900 1.1rem system-ui,sans-serif;cursor:pointer;animation:sm-fade .6s 1.9s both}
+#splash-start:active{transform:translateY(2px);border-bottom-width:1px}
+
+/* ===== HABILLAGE NOIR / ROUGE / JAUNE (menus) ===== */
+.screen{background:radial-gradient(120% 80% at 50% 0%,#5a0d08 0%,#240705 45%,#050202 100%)}
+.screen::before{background-image:linear-gradient(rgba(255,212,0,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,212,0,.035) 1px,transparent 1px)}
+.screen h1{background:linear-gradient(90deg,#e10600,#ffd400,#e10600);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 18px rgba(225,6,0,.45))}
+.screen h2{color:#ffd400}.sub{color:#d9a679}
+.btn{background:linear-gradient(180deg,#3a1512,#1c0907);color:#ffe9a8;box-shadow:0 4px 0 #0a0302,0 8px 20px rgba(0,0,0,.5)}
+.btn.primary{background:linear-gradient(180deg,#ff3b2f,#b00500);box-shadow:0 4px 0 #5a0200,0 0 25px rgba(225,6,0,.4),0 8px 20px rgba(0,0,0,.5)}
+.coins{background:linear-gradient(180deg,#2a0f0c,#120605);border-color:#7a5a00}
+.tab{background:#1c0b09;border-color:#4a2a14;color:#c99a66}
+.tab.on{background:linear-gradient(180deg,#e10600,#8a0300);color:#fff;border-color:#ffd400;box-shadow:0 0 12px rgba(255,212,0,.3)}
+.lv{background:linear-gradient(180deg,#4a1a10,#240c08);border-color:#8a5a1a;box-shadow:0 3px 0 #120503,inset 0 1px 0 rgba(255,212,0,.15)}
+.lv.locked{background:#120808;border-color:#2a1a14;color:#4a3a30}
+.pop-card{background:linear-gradient(180deg,#2a0f0c,#0d0504);border-color:#ffd400}
+.pop-card p{color:#e0b88a}
+.info-card{background:#1a0907}
+.play{background:radial-gradient(circle at 35% 30%,#ffe27a,#ffd400 40%,#e10600);color:#1a0300;box-shadow:0 0 0 8px rgba(255,212,0,.1),0 0 40px rgba(225,6,0,.6),0 10px 0 #7a0300}
+#scrMenu > .burger{background:rgba(30,8,6,.8);border-color:rgba(255,212,0,.35)}
+.play.wait{filter:grayscale(1);opacity:.4;box-shadow:none}
+.sig{text-align:center;font-weight:800;letter-spacing:.04em;color:#ffd400;margin:10px 0 4px;font-size:.9rem}
 </style>
 </head>
 <body>
+<div id="splash">
+ <div class="orbs">
+  <div class="orb o1"><div class="in"><svg viewBox="0 0 120 110"><polygon points="60,6 114,52 98,52 98,104 22,104 22,52 6,52" fill="#0b0b0b" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><rect x="47" y="64" width="26" height="40" fill="#ffd400"/><circle cx="60" cy="38" r="8" fill="#e10600"/></svg></div></div>
+  <div class="orb o2"><div class="in"><span>SAM’S</span><b>TECH HOUSE</b></div></div>
+  <div class="orb o3"><div class="in">PRÉSENTE</div></div>
+  <div class="orb o4"><div class="in"><span>Mawaba</span><span>Blast</span></div></div>
+ </div>
+ <button id="splash-start" onclick="samsIntroStart()">▶ JOUER</button>
+</div>
+<script>
+function samsIntroStart(){
+  try{Snd.unlock()}catch(e){}
+  var s=document.getElementById('splash');s.style.opacity=0;
+  setTimeout(function(){s.style.display='none'},650);
+}
+</script>
 <canvas id="game"></canvas>
 
 <div id="hud">
@@ -186,8 +241,9 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#050810;
   <div style="flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;">
     <h1>MAWABA BLAST</h1>
     <div class="sub">Tire · Aligne · Fais tomber</div>
-    <button class="play" onclick="openLevels()">▶<br>JOUER</button>
+    <button class="play wait" id="btnPlay" onclick="tryPlay()">▶<br>JOUER</button>
     <div id="imgLoad" style="font-size:12px;color:#ffb347;margin-top:26px;min-height:16px;"></div>
+    <p class="sig">by Sam's_Tech_House🔥</p>
   </div>
 </div>
 
@@ -327,7 +383,7 @@ const POWERS = [
 ];
 
 const MAX_LEVEL = 45;
-const SPD = 2.6;
+const SPD = 2.1;   // vitesse du tir (2.6 au départ, 2.35 ensuite) : plus c'est petit, plus les boules sont lentes
 const REWARD = 5;   // mawaba gagnés à chaque niveau réussi   // vitesse des boules (1 = ancienne vitesse)
 const COLS = 14;
 const MAX_ROWS = 14;
@@ -720,6 +776,7 @@ function startLevel(n){
   game.zeroT = 0;
   game.floats.push({x: W/2, y: H*0.42, text: 'NIVEAU ' + n + ' · ' + (def.boss ? 'BOSS TEMPÊTE' : TIER_NAME[def.tier]) + ' ' + weatherIcons(def), t: 0, color: '#ffd43b'});
 
+  if(n > 1 && (n - 1) % BIOME_PAS === 0) game.floats.push({x: W/2, y: H*0.50, text: '🌄 Nouveau paysage : ' + biomeOf(n).n, t: 0, color: '#ffffff'});
   game.current = pickColor();
   game.next = pickColor();
 
@@ -1530,16 +1587,30 @@ function render(){
   }
 }
 
-const PALETTES = [
-  ['#1d3fbb','#7b2ff7','#ff5fa2'], ['#0b8f8f','#2a5bd7','#8a5cff'], ['#d9487d','#ff8a3d','#ffd43b'],
-  ['#12a36b','#1c6fd1','#7ee0ff'], ['#7a2fd0','#d6338f','#ff9a4d'], ['#0f6cc9','#19b5a5','#b6f26b']
+/* ==========================================================
+   PAYSAGES : un nouveau décor tous les BIOME_PAS niveaux
+   (mets 20 pour changer moins souvent)
+   ========================================================== */
+const BIOME_PAS = 10;
+const BIOMES = [
+ {n:'Jungle de nuit',     pal:['#1d3fbb','#7b2ff7','#ff5fa2'], bottom:'#120a2e', astre:'moon', stars:1, hills:['rgba(26,36,100,.75)','rgba(14,52,86,.9)'], deco:'palm',   tree:'#082a2c', ground:['#2a9a45','#0b3b1f'], rock:['#8a7a66','#4a3f33'], fly:'220,255,140'},
+ {n:'Désert doré',        pal:['#d9487d','#ff8a3d','#ffd43b'], bottom:'#3a1405', astre:'sun',  hills:['rgba(150,60,20,.75)','rgba(110,40,10,.9)'],   deco:'cactus', tree:'#3b2a0b', ground:['#d9a441','#8a5a1a'], rock:['#a0703a','#5a3a1a'], fly:'255,230,150'},
+ {n:'Montagnes enneigées',pal:['#0b1a4a','#243b8f','#7ee0ff'], bottom:'#050818', astre:'moon', stars:1, hills:['rgba(60,80,150,.8)','rgba(30,45,100,.95)'], deco:'pine', snow:1, tree:'#0b2a3a', ground:['#e4edff','#8aa0d0'], rock:['#9db0d8','#55658f'], fly:'200,230,255'},
+ {n:'Océan au couchant',  pal:['#ff6b3d','#d6338f','#ffd43b'], bottom:'#1b1055', astre:'sun', hills:['rgba(120,30,90,.7)','rgba(60,20,90,.9)'],       deco:'waves',  tree:'#0a1a3a', ground:['#12528a','#062a4a'], rock:['#5a6a7a','#2a3540'], fly:'255,220,160'},
+ {n:'Forêt tropicale',    pal:['#12a36b','#1c6fd1','#7ee0ff'], bottom:'#06240f', astre:'sun', hills:['rgba(10,80,60,.75)','rgba(6,50,40,.9)'],        deco:'palm',   tree:'#04200f', ground:['#35b04a','#0b3b1f'], rock:['#7a7a5a','#3a3a2a'], fly:'190,255,120'},
+ {n:'Volcan',             pal:['#e10600','#7a0300','#ffd400'], bottom:'#120200', astre:'ember', hills:['rgba(60,10,6,.8)','rgba(30,5,3,.95)'],        deco:'volcano',tree:'#170503', ground:['#3a1a10','#0b0402'], rock:['#5a3a2a','#2a1a12'], fly:'255,170,40'},
+ {n:'Ville la nuit',      pal:['#1a1a4a','#7a2fd0','#ff4d6d'], bottom:'#050510', astre:'moon', stars:1, hills:['rgba(40,20,90,.7)','rgba(20,10,60,.9)'],    deco:'city',   tree:'#07071a', ground:['#2a2a3a','#0a0a14'], rock:['#555566','#222230'], fly:'255,120,160'},
+ {n:'Aurore polaire',     pal:['#0b3d3a','#2a0a50','#7effc8'], bottom:'#050a18', astre:'none', stars:1, aurora:1, hills:['rgba(20,50,90,.8)','rgba(10,30,60,.95)'], deco:'pine', snow:1, tree:'#06202e', ground:['#e4f6ff','#8ab0d0'], rock:['#9db8d8','#55708f'], fly:'160,255,220'},
+ {n:'Savane au lever du jour',pal:['#ffb347','#d9487d','#ffd43b'], bottom:'#2a0a10', astre:'sun', hills:['rgba(140,50,30,.7)','rgba(90,30,20,.9)'],         deco:'acacia', tree:'#2a0f08', ground:['#b88a2a','#4a2f0a'], rock:['#8a6a46','#4a3a28'], fly:'255,220,140'},
+ {n:'Coucher de soleil rouge',pal:['#ffd400','#e10600','#7a0300'], bottom:'#1a0200', astre:'sun', big:1, hills:['rgba(110,10,5,.8)','rgba(50,5,3,.95)'],      deco:'palm',   tree:'#1a0300', ground:['#2a0a05','#0a0200'], rock:['#5a3a2a','#2a1a12'], fly:'255,200,60'}
 ];
+const biomeOf = n => BIOMES[Math.floor((n - 1) / BIOME_PAS) % BIOMES.length];
 
 function drawBackground(){
   const t = performance.now() / 1000;
-  const pal = PALETTES[Math.floor((game.level - 1) / 5) % PALETTES.length];
+  const B = biomeOf(game.level), pal = B.pal;
   const bg = ctx.createLinearGradient(0,0,0,H);
-  bg.addColorStop(0, pal[0]); bg.addColorStop(0.55, pal[1]); bg.addColorStop(1, '#120a2e');
+  bg.addColorStop(0, pal[0]); bg.addColorStop(0.55, pal[1]); bg.addColorStop(1, B.bottom);
   ctx.fillStyle = bg; ctx.fillRect(0,0,W,H);
   for(let i=0;i<5;i++){
     const x = W * (0.5 + 0.45 * Math.sin(t*0.18 + i*1.9));
@@ -1559,32 +1630,53 @@ function drawBackground(){
   }
   ctx.globalAlpha = 1;
   const base = game.shooter.y - 44 + 92 * Math.max(0.7, Math.min(1, W / 420));
-  for(let i=0;i<46;i++){
-    const x = (i * 137.5) % W, y = ((i * 83.3) % 100) / 100 * base * 0.62;
-    ctx.globalAlpha = 0.25 + 0.6 * Math.abs(Math.sin(t * 1.4 + i * 1.3));
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x, y, i % 5 === 0 ? 1.8 : 1.1, 0, 7); ctx.fill();
+  if(B.stars){
+    for(let i=0;i<46;i++){
+      const x = (i * 137.5) % W, y = ((i * 83.3) % 100) / 100 * base * 0.62;
+      ctx.globalAlpha = 0.25 + 0.6 * Math.abs(Math.sin(t * 1.4 + i * 1.3));
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x, y, i % 5 === 0 ? 1.8 : 1.1, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
   }
-  ctx.globalAlpha = 1;
-  const mx = W * 0.82, my = H * 0.2;
-  const mg = ctx.createRadialGradient(mx, my, 10, mx, my, 90);
-  mg.addColorStop(0, 'rgba(255,248,210,.55)'); mg.addColorStop(1, 'rgba(255,248,210,0)');
-  ctx.fillStyle = mg; ctx.fillRect(mx - 90, my - 90, 180, 180);
-  ctx.fillStyle = '#fff6cf'; ctx.beginPath(); ctx.arc(mx, my, 24, 0, 7); ctx.fill();
+  if(B.aurora){
+    for(let k=0;k<3;k++){
+      for(let x=0;x<W;x+=8){
+        const y1 = H*0.10 + k*34 + Math.sin(x*0.011 + t*0.5 + k*1.7) * 30;
+        const len = 120 * (0.6 + 0.4*Math.sin(x*0.02 + t*0.8 + k));
+        const gr = ctx.createLinearGradient(0,y1,0,y1+len);
+        gr.addColorStop(0, 'rgba(126,255,200,.28)'); gr.addColorStop(1, 'rgba(126,255,200,0)');
+        ctx.fillStyle = gr; ctx.fillRect(x, y1, 8, len);
+      }
+    }
+  }
+  if(B.astre === 'moon'){
+    const mx = W * 0.82, my = H * 0.2;
+    const mg = ctx.createRadialGradient(mx, my, 10, mx, my, 90);
+    mg.addColorStop(0, 'rgba(255,248,210,.55)'); mg.addColorStop(1, 'rgba(255,248,210,0)');
+    ctx.fillStyle = mg; ctx.fillRect(mx - 90, my - 90, 180, 180);
+    ctx.fillStyle = '#fff6cf'; ctx.beginPath(); ctx.arc(mx, my, 24, 0, 7); ctx.fill();
+  } else if(B.astre === 'sun'){
+    const rr = B.big ? 44 : 30, mx = W * (B.big ? 0.5 : 0.8), my = B.big ? base * 0.62 : H * 0.2;
+    const mg = ctx.createRadialGradient(mx, my, 10, mx, my, rr * 4);
+    mg.addColorStop(0, 'rgba(255,226,120,.7)'); mg.addColorStop(1, 'rgba(255,160,40,0)');
+    ctx.fillStyle = mg; ctx.fillRect(mx - rr*4, my - rr*4, rr*8, rr*8);
+    ctx.fillStyle = '#ffe58a'; ctx.beginPath(); ctx.arc(mx, my, rr, 0, 7); ctx.fill();
+  }
 
   const hills = (h0, amp, f, ph, color) => {
     ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, base + 60);
     for(let x=0;x<=W;x+=12) ctx.lineTo(x, base - h0 - amp * Math.sin(x * f + ph));
     ctx.lineTo(W, base + 60); ctx.closePath(); ctx.fill();
   };
-  hills(150, 28, 0.012, 1.2, 'rgba(26,36,100,.75)');
-  hills(95, 22, 0.018, 3.1, 'rgba(14,52,86,.9)');
+  hills(150, 28, 0.012, 1.2, B.hills[0]);
+  hills(95, 22, 0.018, 3.1, B.hills[1]);
   const mist = ctx.createLinearGradient(0, base - 130, 0, base - 20);
   mist.addColorStop(0, 'rgba(170,200,255,0)'); mist.addColorStop(1, 'rgba(170,200,255,.18)');
   ctx.fillStyle = mist; ctx.fillRect(0, base - 130, W, 110);
 
   const palm = (x, h, s) => {
     const sway = Math.sin(t * 1.1 + x) * 5 * s, tx = x + sway, ty = base - h;
-    ctx.strokeStyle = '#082a2c'; ctx.lineWidth = 7 * s; ctx.lineCap = 'round';
+    ctx.strokeStyle = B.tree; ctx.lineWidth = 7 * s; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(x, base + 10); ctx.quadraticCurveTo(x + sway * 0.2 + 8 * s, base - h * 0.5, tx, ty); ctx.stroke();
     ctx.lineWidth = 4.5 * s;
     for(let k=0;k<7;k++){
@@ -1594,15 +1686,79 @@ function drawBackground(){
       ctx.stroke();
     }
   };
-  palm(W * 0.08, 150, 1); palm(W * 0.2, 105, 0.8); palm(W * 0.9, 165, 1.05); palm(W * 0.78, 100, 0.75);
+  const pine = (x, h, s) => {
+    ctx.fillStyle = B.tree; ctx.fillRect(x - 3*s, base - 10*s, 6*s, 16*s);
+    for(let k=0;k<3;k++){
+      const ay = base - h * (1 - k*0.22), by = ay + h * 0.42, hf = s * (14 + k*8);
+      ctx.fillStyle = B.tree; ctx.beginPath(); ctx.moveTo(x, ay); ctx.lineTo(x - hf, by); ctx.lineTo(x + hf, by); ctx.closePath(); ctx.fill();
+      if(B.snow){ ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); ctx.moveTo(x, ay); ctx.lineTo(x - hf*0.45, ay + h*0.17); ctx.lineTo(x + hf*0.45, ay + h*0.17); ctx.closePath(); ctx.fill(); }
+    }
+  };
+  const cactus = (x, h, s) => {
+    ctx.strokeStyle = B.tree; ctx.lineCap = 'round'; ctx.lineWidth = 12 * s;
+    ctx.beginPath(); ctx.moveTo(x, base + 8); ctx.lineTo(x, base - h); ctx.stroke();
+    ctx.lineWidth = 8 * s;
+    ctx.beginPath(); ctx.moveTo(x, base - h*0.45); ctx.lineTo(x - 20*s, base - h*0.45); ctx.lineTo(x - 20*s, base - h*0.72); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x, base - h*0.6); ctx.lineTo(x + 18*s, base - h*0.6); ctx.lineTo(x + 18*s, base - h*0.84); ctx.stroke();
+  };
+  const acacia = (x, h, s) => {
+    const sway = Math.sin(t * 0.9 + x) * 3 * s;
+    ctx.strokeStyle = B.tree; ctx.lineCap = 'round'; ctx.lineWidth = 6 * s;
+    ctx.beginPath(); ctx.moveTo(x, base + 8); ctx.quadraticCurveTo(x + 8*s, base - h*0.5, x + sway, base - h); ctx.stroke();
+    ctx.fillStyle = B.tree; ctx.beginPath(); ctx.ellipse(x + sway, base - h, 50*s, 12*s, 0, 0, 7); ctx.fill();
+  };
+  const city = () => {
+    ctx.fillStyle = B.tree;
+    for(let i=0, x=-10; x<W+20; i++){
+      const bw = 26 + (i*17) % 30, bh = 70 + ((i*53) % 140);
+      ctx.fillStyle = B.tree; ctx.fillRect(x, base - bh, bw, bh + 12);
+      for(let wy=base-bh+8; wy<base-6; wy+=14)
+        for(let wx=x+5; wx<x+bw-6; wx+=10){
+          if((i*7 + Math.floor(wx/10)*3 + Math.floor(wy/14) + Math.floor(t*0.4)) % 5 < 2){ ctx.fillStyle = 'rgba(255,212,0,.8)'; ctx.fillRect(wx, wy, 4, 6); }
+        }
+      x += bw + 4;
+    }
+  };
+  const volcano = () => {
+    const ax = W * 0.72, ay = base - 210;
+    ctx.fillStyle = B.tree; ctx.beginPath(); ctx.moveTo(W * 0.38, base + 12); ctx.lineTo(ax - 22, ay); ctx.lineTo(ax + 22, ay); ctx.lineTo(W * 1.05, base + 12); ctx.closePath(); ctx.fill();
+    const lg = ctx.createRadialGradient(ax, ay, 2, ax, ay, 70);
+    lg.addColorStop(0, 'rgba(255,200,40,.9)'); lg.addColorStop(1, 'rgba(255,60,0,0)');
+    ctx.fillStyle = lg; ctx.fillRect(ax - 70, ay - 70, 140, 140);
+    ctx.strokeStyle = 'rgba(255,90,0,.85)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(ax - 6, ay + 4); ctx.lineTo(ax - 40, ay + 90); ctx.moveTo(ax + 8, ay + 4); ctx.lineTo(ax + 46, ay + 100); ctx.stroke();
+    for(let k=0;k<5;k++){
+      const p = ((t * 0.18) + k * 0.2) % 1;
+      ctx.globalAlpha = 0.35 * (1 - p); ctx.fillStyle = '#3a2a28';
+      ctx.beginPath(); ctx.arc(ax + Math.sin(t + k) * 14 + p * 20, ay - p * 120, 14 + p * 26, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  };
+  const waves = () => {
+    const cols = ['rgba(40,70,140,.55)','rgba(20,50,110,.7)','rgba(10,35,85,.85)'];
+    for(let j=0;j<3;j++){
+      ctx.fillStyle = cols[j]; ctx.beginPath(); ctx.moveTo(0, base + 70);
+      for(let x=0;x<=W;x+=10) ctx.lineTo(x, base - 34 + j*14 + Math.sin(x * 0.02 + t * (1 + j*0.4) + j) * 6);
+      ctx.lineTo(W, base + 70); ctx.closePath(); ctx.fill();
+    }
+  };
+  switch(B.deco){
+    case 'palm':    palm(W * 0.08, 150, 1); palm(W * 0.2, 105, 0.8); palm(W * 0.9, 165, 1.05); palm(W * 0.78, 100, 0.75); break;
+    case 'pine':    pine(W * 0.08, 170, 1); pine(W * 0.22, 115, 0.8); pine(W * 0.9, 180, 1.05); pine(W * 0.76, 110, 0.75); break;
+    case 'cactus':  cactus(W * 0.1, 120, 1); cactus(W * 0.24, 80, 0.8); cactus(W * 0.88, 135, 1.05); cactus(W * 0.74, 70, 0.75); break;
+    case 'acacia':  acacia(W * 0.12, 120, 1); acacia(W * 0.86, 140, 1.05); acacia(W * 0.7, 85, 0.7); break;
+    case 'city':    city(); break;
+    case 'volcano': volcano(); break;
+    case 'waves':   waves(); break;
+  }
 
   const gg = ctx.createLinearGradient(0, base - 6, 0, base + 60);
-  gg.addColorStop(0, '#2a9a45'); gg.addColorStop(1, '#0b3b1f');
+  gg.addColorStop(0, B.ground[0]); gg.addColorStop(1, B.ground[1]);
   ctx.fillStyle = gg; ctx.beginPath(); ctx.moveTo(0, base + 80);
   for(let x=0;x<=W;x+=10) ctx.lineTo(x, base + 4 + Math.sin(x * 0.05 + 1) * 5);
   ctx.lineTo(W, base + 80); ctx.closePath(); ctx.fill();
   const rg = ctx.createLinearGradient(0, base - 2, 0, base + 14);
-  rg.addColorStop(0, '#8a7a66'); rg.addColorStop(1, '#4a3f33');
+  rg.addColorStop(0, B.rock[0]); rg.addColorStop(1, B.rock[1]);
   ctx.fillStyle = rg; ctx.beginPath(); ctx.ellipse(game.shooter.x, base + 4, 62, 11, 0, 0, 7); ctx.fill();
 
   for(let i=0;i<16;i++){
@@ -1610,7 +1766,7 @@ function drawBackground(){
     const y = base * (0.5 + 0.42 * (0.5 + 0.5 * Math.sin(t * 0.37 + i * 2.3)));
     const al = 0.35 + 0.65 * Math.abs(Math.sin(t * 2.2 + i));
     const fg = ctx.createRadialGradient(x, y, 0, x, y, 9);
-    fg.addColorStop(0, 'rgba(220,255,140,' + al + ')'); fg.addColorStop(1, 'rgba(220,255,140,0)');
+    fg.addColorStop(0, 'rgba(' + B.fly + ',' + al + ')'); fg.addColorStop(1, 'rgba(' + B.fly + ',0)');
     ctx.fillStyle = fg; ctx.fillRect(x - 9, y - 9, 18, 18);
   }
   ctx.globalAlpha = 1;
@@ -1772,20 +1928,39 @@ function prepImage(im, kind, cut){
 
 const IMGSTATE = {};
 
-function imgStatusText(){
-  const all = CHARS.concat(GUNS).map(x => x.id);
-  const done = all.filter(id => IMGSTATE[id] === 'ok').length;
+let DOTSN = 0, IMG_NOTIFIED = false;
+const imgAll = () => CHARS.concat(GUNS).map(x => x.id);
+const imgsFinished = () => imgAll().every(id => IMGSTATE[id] === 'ok' || IMGSTATE[id] === 'fail');
+
+function updateImgText(){
+  const el = $('imgLoad'); if(!el) return;
+  const all = imgAll();
   const fail = all.filter(id => IMGSTATE[id] === 'fail');
-  if(done + fail.length < all.length) return '⏳ Chargement des images ' + done + '/' + all.length + '…';
-  if(fail.length) return '⚠ Images introuvables : ' + fail.join(', ');
-  return '';
+  if(!imgsFinished()){
+    el.innerHTML = 'Chargement<span style="display:inline-block;width:1.3em;text-align:left">' + '.'.repeat(DOTSN + 1) + '</span>';
+  } else if(fail.length){
+    el.textContent = '⚠ Échec du chargement des images (' + fail.join(', ') + ')';
+  } else {
+    el.textContent = '';
+  }
 }
 
 function updateImgStatus(){
-  const el = $('imgLoad');
-  if(el) el.textContent = imgStatusText();
+  updateImgText();
+  const fin = imgsFinished(), b = $('btnPlay');
+  if(b) b.classList.toggle('wait', !fin);
+  if(fin && !IMG_NOTIFIED){
+    IMG_NOTIFIED = true;
+    if(imgAll().some(id => IMGSTATE[id] === 'fail')) toast('⚠ Échec du chargement des images');
+  }
   const sl = $('shopList');
   if(sl && sl.offsetParent !== null) renderShop();
+}
+setInterval(() => { DOTSN = (DOTSN + 1) % 3; if(!imgsFinished()) updateImgText(); }, 450);
+
+function tryPlay(){
+  if(!imgsFinished()){ toast('⏳ Veuillez attendre la fin du chargement…'); return; }
+  openLevels();
 }
 
 const IMG_VER = 0;   // mets 1, 2, 3… si tu remplaces une image du même nom
@@ -2711,7 +2886,7 @@ function showStats(){
 function showPrivacy(){
   showInfo('Confidentialité', `<p>Mawaba Blast ne crée pas de compte et ne te demande aucune information personnelle. Ta progression reste sur ton téléphone.</p><p><b>Publicités :</b> la version Android peut proposer des vidéos publicitaires facultatives, en échange de mawaba ou de pouvoirs. Elles sont fournies par un partenaire publicitaire, qui peut utiliser l'identifiant publicitaire de ton appareil selon sa propre politique de confidentialité.</p><p><b>Achats :</b> les achats intégrés passent par Google Play. Le jeu ne reçoit ni ne conserve tes informations de paiement.</p>
     <p>Ta progression (mawaba, niveaux, achats, réglage du son) est enregistrée uniquement dans le stockage local de ton navigateur. Effacer les données du navigateur la supprime.</p>
-    <p>Le jeu est hébergé sur GitHub Pages : comme tout hébergeur, GitHub peut conserver des journaux techniques (par exemple l'adresse IP) selon sa propre politique de confidentialité.</p>`);
+    <p>Le jeu est hébergé sur GitHub Pages : comme tout hébergeur, GitHub peut conserver des journaux techniques (par exemple l'adresse IP) selon sa propre politique de confidentialité.</p><p><a href="confidentialite.html" style="color:#ffd400">Politique complète</a> · <a href="conditions.html" style="color:#ffd400">Conditions d'utilisation</a> · <a href="regles.html" style="color:#ffd400">Règles du jeu</a></p>`);
 }
 function showAbout(){
   showInfo('À propos', `<p><b>Mawaba Blast</b> · version 1.0</p><p>Un jeu de tir de boules colorées avec tempêtes de vent, de neige et de pluie.</p><p>Créé avec l'aide de Claude (Anthropic).</p>`);
