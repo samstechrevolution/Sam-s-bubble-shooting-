@@ -105,6 +105,9 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#050810;
 #btnPause{margin-left:auto;pointer-events:auto;width:42px;height:42px;border-radius:50%;
   background:rgba(13,22,40,.9);border:1px solid #2a4a7a;color:#cfe0ff;font-size:17px;cursor:pointer;
   box-shadow:0 0 12px rgba(100,180,255,.15);}
+#hudGauge{position:absolute;top:62px;left:12px;right:12px;height:15px;border-radius:9px;background:rgba(10,16,30,.85);border:1px solid #2a4a7a;overflow:hidden;box-shadow:0 0 10px rgba(100,180,255,.18);}
+#gaugeFill{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#ff9a00,#ffd400,#7fe3a0);transition:width .25s;}
+#gaugeTxt{position:relative;display:block;text-align:center;font-size:10px;font-weight:800;line-height:13px;color:#fff;text-shadow:0 1px 2px #000;}
 .hud-bottom{padding:0 10px 12px;display:flex;justify-content:center;}
 #powerBar{display:flex;gap:8px;pointer-events:auto;}
 .pw{width:56px;height:56px;border-radius:16px;background:rgba(17,28,51,.95);
@@ -228,11 +231,12 @@ function samsIntroStart(){
 <div id="hud">
   <div class="hud-top">
     <div class="pill">⏱ <b id="hudTime">--</b></div>
-    <div class="pill"><span style="color:#7cf">●</span> <b id="hudAmmo">0</b></div>
+    <div class="pill">🏁 <b id="hudAmmo">1</b></div>
     <div class="pill">★ <b id="hudScore">0</b></div>
     <div class="pill">🪙 <b id="hudMawaba">0</b></div>
     <button id="btnPause">⏸</button>
   </div>
+  <div id="hudGauge"><div id="gaugeFill"></div><span id="gaugeTxt">0 / 0</span></div>
   <div class="hud-bottom"><div id="powerBar"></div></div>
 </div>
 
@@ -379,11 +383,11 @@ const POWERS = [
    desc:"Boule arc-en-ciel : fait tomber tout l'amas qu'elle touche."},
   {id:'time', name:'Sablier', icon:'⏳', price:100,
    desc:"Ajoute 20 secondes au chronomètre."},
-  {id:'ammo', name:'Munitions', icon:'➕', price:90,
-   desc:"Ajoute 5 boules supplémentaires."}
+  {id:'ammo', name:'Répit', icon:'➕', price:90,
+   desc:"Bloque l'arrivée de nouvelles lignes pendant 8 tirs."}
 ];
 
-const MAX_LEVEL = 45;
+const MAX_LEVEL = 2000;
 const SPD = 1.3;   // vitesse du tir : plus c'est petit, plus les boules sont lentes (2.1 = trop rapide)
 const REWARD = 5;   // mawaba gagnés à chaque niveau réussi   // vitesse des boules (1 = ancienne vitesse)
 const COLS = 14;
@@ -441,10 +445,12 @@ const $ = id => document.getElementById(id);
 function currentGun(){ return GUNS.find(g=>g.id===save.gun) || GUNS[0]; }
 function currentChar(){ return CHARS.find(c=>c.id===save.char) || CHARS[0]; }
 function charMods(){ return currentChar().mods || {}; }
-function cellsInRow(r){ return (r % 2 === 0) ? COLS : COLS - 1; }
+/* Parité des lignes : game.par change à chaque nouvelle ligne qui descend, pour garder le quadrillage en nid d'abeille */
+function rowOdd(r){ return (((r + ((game && game.par) || 0)) % 2) === 1); }
+function cellsInRow(r){ return rowOdd(r) ? COLS - 1 : COLS; }
 
 function neighbors(r,c){
-  if(r % 2 === 0){
+  if(!rowOdd(r)){
     return [[r,c-1],[r,c+1],[r-1,c-1],[r-1,c],[r+1,c-1],[r+1,c]];
   } else {
     return [[r,c-1],[r,c+1],[r-1,c],[r-1,c+1],[r+1,c],[r+1,c+1]];
@@ -464,7 +470,7 @@ try{ Object.defineProperty(ctx, 'shadowBlur', { set(){}, get(){ return 0; } }); 
 let W = 0, H = 0, R = 20;
 let offsetX = 0, offsetY = 70, shooterY = 0;
 
-const TOP_MARGIN = 70;
+const TOP_MARGIN = 84;
 
 function resize(){
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -700,35 +706,97 @@ function estimateShots(){
   return shots;
 }
 
+/* Nombre de boules à faire éclater pour remplir la jauge : 70 au niveau 1, ~350 au niveau 50, puis +2,5 par niveau (max 1000) */
+function targetFor(n){
+  return Math.round(n <= 50 ? 70 + 5.7 * (n - 1) : Math.min(1000, 349.3 + 2.5 * (n - 50)));
+}
+
 function getLevelDef(n){
-  let rows = Math.min(7, 2 + Math.floor((n-1)/2));
-  let colors = Math.min(6, 3 + Math.floor(n/7));
   const tier = levelTier(n);
-  if(tier === 'medium') rows = Math.min(8, rows + 1);
-  if(tier === 'hard'){ rows = Math.min(9, rows + 2); colors = Math.min(6, colors + 1); }
-  const time = 90;
+  // dispersion des couleurs : 0 = groupes alignés (très facile) -> 1 = tout mélangé (niveau 121 et plus)
+  const scatter = Math.min(1, (n - 1) / 120);
+  let rows = Math.min(8, 3 + Math.floor((n - 1) / 25));
+  let colors = Math.min(6, 3 + Math.floor((n - 1) / 25));
+  if(tier === 'medium') rows = Math.min(9, rows + 1);
+  if(tier === 'hard'){ rows = Math.min(9, rows + 1); colors = Math.min(6, colors + 1); }
   const boss = (n % 15 === 0);
+  if(boss) rows = Math.min(9, rows + 1);
+  const target = targetFor(n);
+  const time = Math.max(90, Math.min(1200, Math.round(60 + target * 1.5)));
+  const minRows = Math.max(2, rows - 2);
+  // une nouvelle ligne descend après autant de tirs ratés d'affilée (8 au début, 3 au minimum)
+  const dropEvery = Math.max(3, 8 - Math.floor((n - 1) / 40) - (tier === 'hard' ? 1 : 0));
   let wind = 0, snow = 0, rain = 0;
   if(boss){
     wind = snow = rain = Math.min(1, 0.7 + 0.1 * (n / 15));
-  } else if(n >= 4){
+  } else if(n >= 10){
     const types = [[1,0,0],[0,1,0],[0,0,1],[1,1,0],[1,0,1],[0,1,1]];
-    const list = n < 10 ? types.slice(0,3) : types;
-    const t = list[(n - 4) % list.length];
-    const base = Math.min(0.75, 0.2 + (n - 4) * 0.03) * (t[0] + t[1] + t[2] > 1 ? 0.8 : 1);
+    const list = n < 20 ? types.slice(0,3) : types;
+    const t = list[(n - 10) % list.length];
+    const base = Math.min(0.75, 0.2 + (n - 10) * 0.03) * (t[0] + t[1] + t[2] > 1 ? 0.8 : 1);
     wind = t[0] * base; snow = t[1] * base; rain = t[2] * base;
   }
-  if(boss) rows = Math.min(9, rows + 1);
   const intensity = Math.max(wind, snow, rain);
   const weather = intensity > 0 ? 'mix' : 'none';
-  return {rows, colors, time, tier, boss, weather, intensity, wind, snow, rain, windDir: (n%2 ? 1 : -1)};
+  return {rows, colors, time, tier, boss, weather, intensity, wind, snow, rain, windDir: (n%2 ? 1 : -1),
+          scatter, target, minRows, dropEvery};
 }
 
 function cellPos(r,c){
   return {
-    x: offsetX + R + c*2*R + (r%2)*R,
+    x: offsetX + R + c*2*R + (rowOdd(r) ? R : 0),
     y: offsetY + R + r*R*SQRT3
   };
+}
+
+/* ==========================================================
+   NOUVELLES LIGNES (la grille se remplit tant que la jauge n'est pas pleine)
+   ========================================================== */
+
+function fillRow(row, below){
+  const def = game.def, n = row.length, stick = 1 - def.scatter;
+  const run = 3 + Math.round(3 * stick);              // taille des groupes : 6 (facile) -> 3
+  const rnd = () => Math.floor(Math.random() * def.colors);
+  for(let c=0;c<n;c++){
+    let col = -1;
+    const lows = [];
+    for(const [nr,nc] of neighbors(0,c)){
+      if(nr === 1 && nc >= 0 && nc < cellsInRow(1) && below[nc]) lows.push(below[nc].color);
+    }
+    if(lows.length && Math.random() < stick) col = lows[Math.floor(Math.random() * lows.length)];
+    else if(c > 0 && c % run !== 0 && Math.random() < stick) col = row[c-1].color;
+    if(col < 0 || Math.random() < 0.05 + 0.12 * def.scatter) col = rnd();
+    row[c] = {color: col};
+  }
+}
+
+function addRow(silent){
+  game.par = ((game.par || 0) + 1) % 2;
+  game.grid.pop();
+  game.grid.unshift(new Array(cellsInRow(0)).fill(null));
+  fillRow(game.grid[0], game.grid[1]);
+  if(!silent){
+    game.shake = Math.max(game.shake || 0, 0.25);
+    game.floats.push({x: W/2, y: H*0.30, text: '⬇ Nouvelle ligne', t: 0, color: '#ffb347'});
+  }
+}
+
+function lowestRow(){
+  for(let r=MAX_ROWS-1;r>=0;r--)
+    for(let c=0;c<cellsInRow(r);c++)
+      if(game.grid[r][c]) return r;
+  return -1;
+}
+
+function refill(){
+  let guard = 0;
+  while(guard++ < 6 && lowestRow() < game.def.minRows - 1) addRow(guard > 1 ? true : false);
+}
+
+function onMiss(){
+  if(game.calm > 0){ game.calm--; return; }
+  game.miss++;
+  if(game.miss >= game.def.dropEvery){ game.miss = 0; addRow(); }
 }
 
 /* ==========================================================
@@ -762,24 +830,25 @@ function startLevel(n){
     next: 0,
     shots: 0,
     combo: 0,
-    comboTime: 0
+    comboTime: 0,
+    par: 0,
+    popped: 0,
+    target: def.target,
+    miss: 0,
+    calm: Math.round(mods.ammo || 0)
   };
 
   for(let r=0;r<MAX_ROWS;r++){
     game.grid.push(new Array(cellsInRow(r)).fill(null));
   }
-  for(let r=0;r<def.rows;r++){
-    for(let c=0;c<cellsInRow(r);c++){
-      game.grid[r][c] = {color: Math.floor(Math.random()*def.colors)};
-    }
-  }
+  for(let i=0;i<def.rows;i++) addRow(true);
 
   game.shooter = { x: W/2, y: shooterY };
   initWeather(def);
-  game.ammo = estimateShots() + TIER_BONUS[def.tier] + Math.round(charMods().ammo || 0);
   game.zeroT = 0;
   game.floats.push({x: W/2, y: H*0.42, text: 'NIVEAU ' + n + ' · ' + (def.boss ? 'BOSS TEMPÊTE' : TIER_NAME[def.tier]) + ' ' + weatherIcons(def), t: 0, color: '#ffd43b'});
 
+  game.floats.push({x: W/2, y: H*0.58, text: '🎯 Fais éclater ' + def.target + ' boules', t: 0, color: '#7fe3a0'});
   if(n > 1 && (n - 1) % BIOME_PAS === 0) game.floats.push({x: W/2, y: H*0.50, text: '🌄 Nouveau paysage : ' + biomeOf(n).n, t: 0, color: '#ffffff'});
   game.current = pickColor();
   game.next = pickColor();
@@ -877,8 +946,6 @@ function windAccelNow(){
 function shootWithType(){
   if(!game || game.over) return;
   if(game.projectiles.length > 0) return;
-  if(game.ammo <= 0) return;
-  game.ammo--;
 
   const gun = currentGun();
   const prec = effectivePrecision();
@@ -1091,7 +1158,7 @@ function removeCells(list, scoreMult){
     game.grid[r][c] = null;
     removed++;
   }
-  if(removed > 0){ game.score += removed * 10 * (scoreMult || 1); Snd.pop(removed); if(removed >= 6){ game.floats.push({x: W/2, y: H*0.36, text: 'COMBO ×' + removed + ' 🔥', t:0, color:'#ffd43b'}); game.shake = Math.max(game.shake, 0.2); } }
+  if(removed > 0){ game.popped += removed; game.score += removed * 10 * (scoreMult || 1); Snd.pop(removed); if(removed >= 6){ game.floats.push({x: W/2, y: H*0.36, text: 'COMBO ×' + removed + ' 🔥', t:0, color:'#ffd43b'}); game.shake = Math.max(game.shake, 0.2); } }
   return removed;
 }
 
@@ -1127,7 +1194,7 @@ function dropFloating(){
       }
     }
   }
-  if(dropped > 0){ game.score += dropped * 20; Snd.drop(dropped); }
+  if(dropped > 0){ game.popped += dropped; game.score += dropped * 20; Snd.drop(dropped); }
   return dropped;
 }
 
@@ -1150,7 +1217,7 @@ function usePower(id){
   if(id === 'bomb') game.pendingBomb = true;
   else if(id === 'multi') game.pendingMulti = true;
   else if(id === 'time') game.timeLeft += 20;
-  else if(id === 'ammo') game.ammo += 5;
+  else if(id === 'ammo'){ game.calm = (game.calm || 0) + 8; game.floats.push({x: W/2, y: H*0.40, text: '🛡 Répit : 8 tirs sans nouvelle ligne', t: 0, color: '#7fe3a0'}); }
 
   save.powers[id] = (save.powers[id] || 0) - 1;
   Snd.power();
@@ -1204,10 +1271,6 @@ function update(dt){
   }
 
   updateProjectiles(dt);
-  if(!game.over && game.ammo <= 0 && game.projectiles.length === 0){
-    game.zeroT = (game.zeroT || 0) + dt;
-    if(game.zeroT > 1.2){ checkWin(); if(!game.over) endLevel(false); }
-  } else game.zeroT = 0;
 
   for(let i=game.falling.length-1;i>=0;i--){
     const f = game.falling[i];
@@ -1379,14 +1442,18 @@ function handleLanding(p, hitR, hitC){
     dropFloating();
     if(game.combo > 1)
       game.floats.push({x:cp.x, y:cp.y, text:'COMBO x'+game.combo, t:0, color:'#ffd43b'});
+    game.miss = 0;
+  } else {
+    onMiss();
   }
   checkWin();
 }
 
 function checkWin(){
   if(game.over) return;
+  if(game.popped >= game.target){ endLevel(true); return; }
+  refill();
   refreshQueue();
-  if(countBubbles() === 0){ endLevel(true); return; }
   for(let r=0;r<MAX_ROWS;r++){
     for(let c=0;c<cellsInRow(r);c++){
       if(!game.grid[r][c]) continue;
@@ -1424,8 +1491,8 @@ function endLevel(won){
   const pop = $('popup');
   $('popTitle').textContent = won ? '🎉 Niveau réussi !' : '💀 Perdu...';
   $('popText').textContent  = won
-    ? `Tu as nettoyé le niveau ${game.level} en ${Math.round(game.def.time - game.timeLeft)}s.`
-    : (game.timeLeft <= 0 ? "Le temps est écoulé !" : (game.ammo <= 0 ? "Tu n'as plus de bulles !" : "Les bulles ont atteint ton tireur !"));
+    ? `Jauge remplie ! Niveau ${game.level} réussi en ${Math.max(1, Math.round(game.def.time - game.timeLeft))}s.`
+    : (game.timeLeft <= 0 ? "Le temps est écoulé !" : "Les bulles ont atteint ton tireur !");
   $('popReward').textContent = earned > 0 ? `+${earned} 🪙` : '';
   $('popBtn').textContent = won ? 'Suivant →' : 'Réessayer';
   $('popDouble').style.display = won ? 'block' : 'none';
@@ -1451,8 +1518,9 @@ function endLevel(won){
 function updateHUD(){
   if(!game) return;
   $('hudTime').textContent = Math.ceil(game.timeLeft) + 's';
-  $('hudAmmo').textContent = game.ammo;
-  $('hudAmmo').style.color = game.ammo <= 3 ? '#ff6b6b' : '';
+  $('hudAmmo').textContent = game.level;
+  $('gaugeFill').style.width = (Math.min(1, game.popped / game.target) * 100).toFixed(1) + '%';
+  $('gaugeTxt').textContent = Math.min(game.popped, game.target) + ' / ' + game.target + '  ·  ⬇ ' + (game.calm > 0 ? '🛡' + game.calm : (game.def.dropEvery - game.miss));
   $('hudScore').textContent = game.score;
   $('hudMawaba').textContent = save.mawaba;
 }
@@ -1986,6 +2054,12 @@ function updateImgText(){
   }
 }
 
+function imgStatusText(){
+  if(!imgsFinished()) return 'Chargement des images…';
+  const fail = imgAll().filter(id => IMGSTATE[id] === 'fail');
+  return fail.length ? '⚠ Images introuvables : ' + fail.join(', ') : '';
+}
+
 function updateImgStatus(){
   updateImgText();
   const fin = imgsFinished(), b = $('btnPlay');
@@ -2481,12 +2555,15 @@ function openLevels(){
   refreshCoins();
   renderLevels();
   showScreen('scrLevels');
+  const cur = $('lvGrid').children[Math.min(save.level, MAX_LEVEL) - 1];
+  if(cur && cur.scrollIntoView) cur.scrollIntoView({block: 'center'});
 }
 
 function renderLevels(){
   const g = $('lvGrid');
   g.innerHTML = '';
-  for(let i=1;i<=MAX_LEVEL;i++){
+  const lastShown = Math.min(MAX_LEVEL, save.level + 12);
+  for(let i=1;i<=lastShown;i++){
     const el = document.createElement('div');
     const unlocked = i <= save.level;
     el.className = 'lv' + (unlocked ? '' : ' locked');
@@ -2495,8 +2572,8 @@ function renderLevels(){
     const best = save.best[i] || 0;
     let stars = 0;
     if(best > 0) stars = 1;
-    if(best > 200) stars = 2;
-    if(best > 450) stars = 3;
+    if(best >= def.target * 14) stars = 2;
+    if(best >= def.target * 20) stars = 3;
 
     el.innerHTML = `<div>${unlocked ? i : '🔒'}</div>
       <div class="wico">${unlocked ? wico : ''}</div>
@@ -2740,7 +2817,7 @@ const OFFERS = [
   {id:'coins', icon:'🪙', name:'20 mawaba',          need:2, max:5, give:{mawaba:20}},
   {id:'bomb',  icon:'💣', name:'1 Bombe',            need:2, max:2, give:{bomb:1}},
   {id:'time',  icon:'⏳', name:'1 Sablier (+20 s)',  need:2, max:2, give:{time:1}},
-  {id:'ammo',  icon:'➕', name:'1 Munitions (+5)',   need:2, max:2, give:{ammo:1}},
+  {id:'ammo',  icon:'➕', name:'1 Répit (8 tirs)',   need:2, max:2, give:{ammo:1}},
   {id:'multi', icon:'🌈', name:'1 Caméléon',         need:3, max:1, give:{multi:1}},
   {id:'chest', icon:'🎁', name:'Coffre du jour : 100 mawaba + 1 de chaque pouvoir', need:5, max:1, give:{mawaba:100, bomb:1, time:1, ammo:1, multi:1}}
 ];
@@ -2879,7 +2956,7 @@ function renderPacks(list){
     addEuroBtn(el.querySelector('.si-action'), p.id, p.amount + ' mawaba');
     list.appendChild(el);
   });
-  const el = shopCard('⚡', 'Pack Pouvoirs', '3 bombes, 3 caméléons, 3 sabliers, 3 munitions');
+  const el = shopCard('⚡', 'Pack Pouvoirs', '3 bombes, 3 caméléons, 3 sabliers, 3 répits');
   addEuroBtn(el.querySelector('.si-action'), 'pw_all3', 'Pack Pouvoirs');
   list.appendChild(el);
 }
@@ -2911,10 +2988,11 @@ function showRules(){
     <li>Vise avec le doigt, relâche pour tirer. Aligne <b>3 boules ou plus</b> de la même couleur pour les faire éclater.</li>
     <li>Les boules qui ne tiennent plus au plafond tombent aussi.</li>
     <li>Touche la boule <b>« ⇄ SUIVANT »</b> pour l'échanger avec celle du fusil.</li>
-    <li>Tu perds si le <b>temps (90 s)</b> est écoulé, s'il ne reste <b>plus de boules à tirer</b>, ou si les boules touchent la ligne rouge.</li>
-    <li><b>Pouvoirs</b> : 💣 bombe, 🌈 boule multicolore, ⏳ +20 secondes, ➕ +5 boules.</li>
+    <li><b>Objectif</b> : remplis la jauge en haut en faisant éclater assez de boules. Pendant ce temps, de nouvelles lignes descendent. Plus le niveau est haut, plus la jauge est longue à remplir.</li>
+    <li>Tu perds si le <b>temps</b> est écoulé ou si les boules touchent la ligne rouge. Si tu rates plusieurs tirs d'affilée, une nouvelle ligne descend (le compteur ⬇ est dans la jauge).</li>
+    <li><b>Pouvoirs</b> : 💣 bombe, 🌈 boule multicolore, ⏳ +20 secondes, ➕ répit (8 tirs sans nouvelle ligne).</li>
     <li><b>Météo</b> : 💨 le vent dévie (précision), ❄ la neige gèle les boules (puissance), 🌧 la pluie les ralentit (puissance).</li>
-    <li>Un niveau sur 5 est moyen, un sur 10 est difficile. Les niveaux 15, 30 et 45 sont des <b>tempêtes boss</b> 👑.</li>
+    <li>Un niveau sur 5 est moyen, un sur 10 est difficile. Tous les 15 niveaux (15, 30, 45…) est une <b>tempête boss</b> 👑. Au début, les couleurs sont rangées par groupes ; elles se mélangent peu à peu.</li>
     <li>Chaque niveau réussi rapporte <b>5 mawaba</b> 🪙, à dépenser en boutique. Tu peux aussi gagner des récompenses gratuites en regardant des vidéos (onglet 🎬 de la boutique).</li>
   </ul>`);
 }
