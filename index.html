@@ -384,7 +384,7 @@ const POWERS = [
 ];
 
 const MAX_LEVEL = 45;
-const SPD = 1.5;   // vitesse du tir : plus c'est petit, plus les boules sont lentes (2.1 = trop rapide)
+const SPD = 1.3;   // vitesse du tir : plus c'est petit, plus les boules sont lentes (2.1 = trop rapide)
 const REWARD = 5;   // mawaba gagnés à chaque niveau réussi   // vitesse des boules (1 = ancienne vitesse)
 const COLS = 14;
 const MAX_ROWS = 14;
@@ -457,6 +457,9 @@ function neighbors(r,c){
 
 const canvas = $('game');
 const ctx = canvas.getContext('2d');
+/* Anti pixels noirs : sur certains téléphones Android, la lueur (shadowBlur) du canvas laisse des carrés noirs.
+   On la désactive pour tout le jeu (le dessin reste identique, juste sans halo flou). */
+try{ Object.defineProperty(ctx, 'shadowBlur', { set(){}, get(){ return 0; } }); }catch(e){}
 
 let W = 0, H = 0, R = 20;
 let offsetX = 0, offsetY = 70, shooterY = 0;
