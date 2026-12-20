@@ -257,7 +257,7 @@ function samsIntroStart(){
     <button class="btn small" style="width:auto;margin:0;padding:9px 16px;" onclick="showScreen('scrMenu')">←</button>
     <div class="coins">🪙 <span id="lvCoins">0</span></div>
   </div>
-  <h2>NIVEAUX</h2>
+  <h2 id="lvTitle">NIVEAUX</h2>
   <div class="lvgrid" id="lvGrid"></div>
 </div>
 
@@ -387,8 +387,9 @@ const POWERS = [
    desc:"Bloque l'arrivée de nouvelles lignes pendant 8 tirs."}
 ];
 
-const MAX_LEVEL = 2000;
-const SPD = 1.3;   // vitesse du tir : plus c'est petit, plus les boules sont lentes (2.1 = trop rapide)
+const MAX_LEVEL = 3000;
+const IMPOSSIBLE_FROM = 350;   // les niveaux « impossibles » n'apparaissent qu'à partir de ce niveau
+const SPD = 1.0;   // vitesse du tir : plus c'est petit, plus les boules sont lentes (2.1 = trop rapide)
 const REWARD = 5;   // mawaba gagnés à chaque niveau réussi   // vitesse des boules (1 = ancienne vitesse)
 const COLS = 14;
 const MAX_ROWS = 14;
@@ -633,10 +634,17 @@ let game = null;
 let running = false;
 let lastT = 0;
 
-const TIER_BONUS = {easy:7, medium:5, hard:2};
-const TIER_NAME = {easy:'FACILE', medium:'MOYEN', hard:'DIFFICILE'};
+const TIER_BONUS = {easy:7, medium:5, hard:2, impossible:0};
+const TIER_NAME = {easy:'FACILE', medium:'MOYEN', hard:'DIFFICILE', impossible:'IMPOSSIBLE'};
 function weatherIcons(def){ return (def.wind > 0 ? '💨' : '') + (def.snow > 0 ? '❄️' : '') + (def.rain > 0 ? '🌧️' : ''); }
-function levelTier(n){ return n % 10 === 0 ? 'hard' : (n % 5 === 0 ? 'medium' : 'easy'); }
+function levelTier(n){
+  if(n >= IMPOSSIBLE_FROM){
+    if(n % 10 === 0) return 'impossible';
+    if(n % 5 === 0) return 'hard';
+    return n % 2 === 0 ? 'medium' : 'easy';
+  }
+  return n % 10 === 0 ? 'hard' : (n % 5 === 0 ? 'medium' : 'easy');
+}
 
 /* Estime le nombre de tirs nécessaires pour vider la grille (simulation) */
 function estimateShots(){
@@ -719,27 +727,39 @@ function getLevelDef(n){
   let colors = Math.min(6, 3 + Math.floor((n - 1) / 25));
   if(tier === 'medium') rows = Math.min(9, rows + 1);
   if(tier === 'hard'){ rows = Math.min(9, rows + 1); colors = Math.min(6, colors + 1); }
+  if(tier === 'impossible'){ rows = Math.min(9, rows + 2); colors = Math.min(6, colors + 1); }
   const boss = (n % 15 === 0);
   if(boss) rows = Math.min(9, rows + 1);
   const target = targetFor(n);
   const time = Math.max(90, Math.min(1200, Math.round(60 + target * 1.5)));
   const minRows = Math.max(2, rows - 2);
   // une nouvelle ligne descend après autant de tirs ratés d'affilée (8 au début, 3 au minimum)
-  const dropEvery = Math.max(3, 8 - Math.floor((n - 1) / 40) - (tier === 'hard' ? 1 : 0));
-  let wind = 0, snow = 0, rain = 0;
-  if(boss){
-    wind = snow = rain = Math.min(1, 0.7 + 0.1 * (n / 15));
-  } else if(n >= 10){
-    const types = [[1,0,0],[0,1,0],[0,0,1],[1,1,0],[1,0,1],[0,1,1]];
-    const list = n < 20 ? types.slice(0,3) : types;
-    const t = list[(n - 10) % list.length];
-    const base = Math.min(0.75, 0.2 + (n - 10) * 0.03) * (t[0] + t[1] + t[2] > 1 ? 0.8 : 1);
-    wind = t[0] * base; snow = t[1] * base; rain = t[2] * base;
+  const dropEvery = Math.max(3, 8 - Math.floor((n - 1) / 40) - (tier === 'hard' ? 1 : 0) - (tier === 'impossible' ? 2 : 0));
+
+  /* MÉTÉO : elle ne perturbe qu'une partie des tirs (fxChance), avec une force fxPower.
+     Avant le niveau IMPOSSIBLE_FROM, elle reste modérée : les niveaux restent jouables. */
+  let wind = 0, snow = 0, rain = 0, fxChance = 0, fxPower = 0;
+  const hasFx = n >= 10 && (boss || tier !== 'easy' || n % 3 === 0);
+  if(hasFx){
+    const base = Math.max(boss ? 0.5 : 0, {easy:0.15, medium:0.3, hard:0.45, impossible:0.9}[tier]);
+    const grow = n < IMPOSSIBLE_FROM ? 0.2 * (n / IMPOSSIBLE_FROM)
+                                     : 0.2 + 0.25 * Math.min(1, (n - IMPOSSIBLE_FROM) / 650);
+    const sev = base + grow;
+    fxChance = Math.min(0.9, 0.05 + 0.6 * sev);
+    fxPower  = Math.min(1, 0.08 + 0.6 * sev);
+    if(boss){
+      wind = snow = rain = fxPower;
+    } else {
+      const types = [[1,0,0],[0,1,0],[0,0,1],[1,1,0],[1,0,1],[0,1,1]];
+      const list = n < 20 ? types.slice(0,3) : types;
+      const t = list[(n - 10) % list.length];
+      wind = t[0] * fxPower; snow = t[1] * fxPower; rain = t[2] * fxPower;
+    }
   }
   const intensity = Math.max(wind, snow, rain);
   const weather = intensity > 0 ? 'mix' : 'none';
   return {rows, colors, time, tier, boss, weather, intensity, wind, snow, rain, windDir: (n%2 ? 1 : -1),
-          scatter, target, minRows, dropEvery};
+          scatter, target, minRows, dropEvery, fxChance, fxPower};
 }
 
 function cellPos(r,c){
@@ -846,7 +866,7 @@ function startLevel(n){
   game.shooter = { x: W/2, y: shooterY };
   initWeather(def);
   game.zeroT = 0;
-  game.floats.push({x: W/2, y: H*0.42, text: 'NIVEAU ' + n + ' · ' + (def.boss ? 'BOSS TEMPÊTE' : TIER_NAME[def.tier]) + ' ' + weatherIcons(def), t: 0, color: '#ffd43b'});
+  game.floats.push({x: W/2, y: H*0.42, text: 'NIVEAU ' + n + ' · ' + (def.boss ? 'BOSS TEMPÊTE' + (def.tier === 'impossible' ? ' · IMPOSSIBLE' : '') : TIER_NAME[def.tier]) + ' ' + weatherIcons(def), t: 0, color: '#ffd43b'});
 
   game.floats.push({x: W/2, y: H*0.58, text: '🎯 Fais éclater ' + def.target + ' boules', t: 0, color: '#7fe3a0'});
   if(n > 1 && (n - 1) % BIOME_PAS === 0) game.floats.push({x: W/2, y: H*0.50, text: '🌄 Nouveau paysage : ' + biomeOf(n).n, t: 0, color: '#ffffff'});
@@ -931,13 +951,16 @@ function weatherActive(){ return true; }
 function windStrength(){ return game.def.wind || 0; }
 function snowStrength(){ return game.def.snow || 0; }
 function rainStrength(){ return game.def.rain || 0; }
-function rainK(){
-  return rainStrength() * 2.2 * SPD * (1 - Math.min(0.7, effectivePower() / 14)) * (1 - (charMods().rain || 0));
-}
-function windAccelNow(){
-  return windStrength() * (1 - Math.min(0.92, effectivePrecision() / 12))
+/* La météo ne touche qu'un tir de temps en temps (voir fxChance dans getLevelDef) et dépend de l'arme :
+   la précision réduit le vent, la puissance réduit la pluie et la neige. */
+function windAccelFor(str){
+  return str * (1 - Math.min(0.92, effectivePrecision() / 12))
          * (1 - (charMods().wind || 0)) * 300 * SPD * SPD * game.def.windDir;
 }
+function rainKFor(str){
+  return str * 2.2 * SPD * (1 - Math.min(0.7, effectivePower() / 14)) * (1 - (charMods().rain || 0));
+}
+function clamp01(x, lo, hi){ return Math.max(lo, Math.min(hi, x)); }
 
 /* ==========================================================
    TIR
@@ -963,6 +986,22 @@ function shootWithType(){
   game.pendingBomb = false;
   game.pendingMulti = false;
 
+  // Météo : seulement sur certains tirs normaux
+  let fx = null, fxPow = 0;
+  const wd = game.def;
+  if(type === 'normal' && wd.fxChance > 0 && Math.random() < wd.fxChance){
+    const kinds = [];
+    if(wd.wind > 0) kinds.push('wind');
+    if(wd.snow > 0) kinds.push('snow');
+    if(wd.rain > 0) kinds.push('rain');
+    if(kinds.length){ fx = kinds[Math.floor(Math.random() * kinds.length)]; fxPow = wd.fxPower; }
+  }
+  if(fx){
+    const msg = fx === 'wind' ? '💨 Rafale de vent !' : (fx === 'snow' ? '❄ Givre !' : '🌧 Pluie : tir ralenti');
+    game.floats.push({x: game.shooter.x, y: game.shooter.y - 130, text: msg, t: 0,
+                      color: fx === 'wind' ? '#d0e4ff' : (fx === 'snow' ? '#9fd8ff' : '#8ecbff')});
+  }
+
   for(let i=0;i<count;i++){
     let ang = baseAng + (Math.random()*2-1) * spread;
     if(count > 1) ang += (i - (count-1)/2) * fanSpread;
@@ -976,8 +1015,24 @@ function shootWithType(){
       color: type === 'multi' ? -1 : game.current,
       type: type,
       chill: 0,
+      age: 0, wa: 0, rk: 0, dieT: 0, dieKind: '',
       active: true
     });
+    if(fx){
+      const prj = game.projectiles[game.projectiles.length - 1];
+      const tf = Math.max(0.3, (game.shooter.y - offsetY) / Math.max(200, Math.abs(prj.vy)));
+      if(fx === 'wind'){
+        prj.wa = windAccelFor(fxPow);
+      } else if(fx === 'rain'){
+        prj.rk = rainKFor(fxPow);
+        const pDrop = clamp01(0.75 * fxPow + 0.1 - effectivePower() * 0.05 - (charMods().rain || 0) * 0.5, 0.05, 0.85);
+        if(Math.random() < pDrop){ prj.dieT = tf * (0.35 + 0.5 * Math.random()); prj.dieKind = 'rain'; }
+      } else if(fx === 'snow'){
+        const pFreeze = clamp01(0.95 * fxPow + 0.3 - effectivePower() * 0.06 - (charMods().cold || 0) * 0.5, 0.1, 0.9);
+        if(Math.random() < pFreeze){ prj.dieT = tf * (0.3 + 0.5 * Math.random()); prj.dieKind = 'snow'; }
+        else game.floats.push({x: game.shooter.x, y: game.shooter.y - 150, text: '🛡 Ton arme résiste', t: 0, color: '#7fe3a0'});
+      }
+    }
   }
 
   Snd.shoot();
@@ -1324,15 +1379,10 @@ function updateParticles(dt){
 }
 
 function updateProjectiles(dt){
-  const windAccel = windAccelNow();
-  const rk = rainK();
-
-  const snowRate = (snowStrength() * (0.5 + snowStrength() * 1.5)
-                   * (1 - (charMods().cold || 0))) * SPD;
-
   for(let i=game.projectiles.length-1;i>=0;i--){
     const p = game.projectiles[i];
     if(!p.active) continue;
+    const windAccel = p.wa || 0, rk = p.rk || 0;
 
     const speed = Math.hypot(p.vx, p.vy);
     const steps = Math.max(1, Math.ceil(speed * dt / (R*0.45)));
@@ -1355,17 +1405,15 @@ function updateProjectiles(dt){
         }
       }
 
-      if(snowRate > 0){
-        p.chill += sdt * snowRate;
-        const freezeLimit = 0.4 + effectivePower() * 0.22;
-        if(p.chill > freezeLimit){
-          game.falling.push({x:p.x, y:p.y, vx:0, vy:20, color:p.color, r:R});
-          game.floats.push({x:p.x, y:p.y, text:'❄ GELÉ', t:0, color:'#9fd8ff'});
-          Snd.freeze();
-          game.projectiles.splice(i,1);
-          collided = true;
-          break;
-        }
+      p.age += sdt;
+      if(p.dieT > 0 && p.age >= p.dieT){
+        const snowy = p.dieKind === 'snow';
+        game.falling.push({x:p.x, y:p.y, vx:0, vy: snowy ? 20 : 60, color:p.color, r:R});
+        game.floats.push({x:p.x, y:p.y, text: snowy ? '❄ GELÉ' : '💧 TROP LENTE', t:0, color: snowy ? '#9fd8ff' : '#8ecbff'});
+        if(snowy) Snd.freeze(); else Snd.splash();
+        game.projectiles.splice(i,1);
+        collided = true;
+        break;
       }
 
       if(p.x - R < 0){ p.x = R; p.vx = Math.abs(p.vx); }
@@ -1872,8 +1920,8 @@ function drawParticles(){
 function drawTrajectory(){
   const ang = game.aimAngle;
   const speed = (460 + effectivePower() * 46) * SPD;
-  const windAccel = windAccelNow();
-  const rk = rainK();
+  const windAccel = 0;   // la visée est droite : le vent n'incurve plus la trajectoire en permanence
+  const rk = 0;
 
   let x = game.shooter.x + Math.cos(ang) * (R*2.2);
   let y = game.shooter.y - 44 + Math.sin(ang) * (R*2.2);
@@ -2562,28 +2610,32 @@ function openLevels(){
 function renderLevels(){
   const g = $('lvGrid');
   g.innerHTML = '';
-  const lastShown = Math.min(MAX_LEVEL, save.level + 12);
-  for(let i=1;i<=lastShown;i++){
+  const title = $('lvTitle'); if(title) title.textContent = 'NIVEAUX · ' + Math.min(save.level, MAX_LEVEL) + ' / ' + MAX_LEVEL;
+  const frag = document.createDocumentFragment();
+  for(let i=1;i<=MAX_LEVEL;i++){
     const el = document.createElement('div');
     const unlocked = i <= save.level;
     el.className = 'lv' + (unlocked ? '' : ' locked');
+    if(!unlocked){
+      el.innerHTML = `<div>${i}</div><div class="wico">🔒</div>`;
+      frag.appendChild(el);
+      continue;
+    }
     const def = getLevelDef(i);
-    const wico = weatherIcons(def) + (def.boss ? '👑' : '');
+    const wico = weatherIcons(def) + (def.boss ? '👑' : '') + (def.tier === 'impossible' ? '💀' : '');
     const best = save.best[i] || 0;
     let stars = 0;
     if(best > 0) stars = 1;
     if(best >= def.target * 14) stars = 2;
     if(best >= def.target * 20) stars = 3;
 
-    el.innerHTML = `<div>${unlocked ? i : '🔒'}</div>
-      <div class="wico">${unlocked ? wico : ''}</div>
-      ${unlocked && stars > 0 ? `<div class="stars">${'★'.repeat(stars)}</div>` : ''}`;
-
-    if(unlocked){
-      el.onclick = () => { showScreen(null); startLevel(i); };
-    }
-    g.appendChild(el);
+    el.innerHTML = `<div>${i}</div>
+      <div class="wico">${wico}</div>
+      ${stars > 0 ? `<div class="stars">${'★'.repeat(stars)}</div>` : ''}`;
+    el.onclick = () => { showScreen(null); startLevel(i); };
+    frag.appendChild(el);
   }
+  g.appendChild(frag);
 }
 
 /* ==========================================================
@@ -2991,8 +3043,8 @@ function showRules(){
     <li><b>Objectif</b> : remplis la jauge en haut en faisant éclater assez de boules. Pendant ce temps, de nouvelles lignes descendent. Plus le niveau est haut, plus la jauge est longue à remplir.</li>
     <li>Tu perds si le <b>temps</b> est écoulé ou si les boules touchent la ligne rouge. Si tu rates plusieurs tirs d'affilée, une nouvelle ligne descend (le compteur ⬇ est dans la jauge).</li>
     <li><b>Pouvoirs</b> : 💣 bombe, 🌈 boule multicolore, ⏳ +20 secondes, ➕ répit (8 tirs sans nouvelle ligne).</li>
-    <li><b>Météo</b> : 💨 le vent dévie (précision), ❄ la neige gèle les boules (puissance), 🌧 la pluie les ralentit (puissance).</li>
-    <li>Un niveau sur 5 est moyen, un sur 10 est difficile. Tous les 15 niveaux (15, 30, 45…) est une <b>tempête boss</b> 👑. Au début, les couleurs sont rangées par groupes ; elles se mélangent peu à peu.</li>
+    <li><b>Météo</b> : sur certains niveaux, un tir est perturbé <b>de temps en temps</b> (pas à tous les coups) : 💨 le vent le dévie, ❄ la neige peut le geler (il tombe), 🌧 la pluie le ralentit. Un meilleur fusil résiste mieux : la précision contre le vent, la puissance contre la neige et la pluie.</li>
+    <li>Des niveaux moyens et difficiles s'intercalent. Tous les 15 niveaux (15, 30, 45…) est une <b>tempête boss</b> 👑. À partir du niveau 350 arrivent les niveaux <b>impossibles</b> 💀. Au début, les couleurs sont rangées par groupes ; elles se mélangent peu à peu.</li>
     <li>Chaque niveau réussi rapporte <b>5 mawaba</b> 🪙, à dépenser en boutique. Tu peux aussi gagner des récompenses gratuites en regardant des vidéos (onglet 🎬 de la boutique).</li>
   </ul>`);
 }
