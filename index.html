@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#070b16">
-<title>Mawaba Blast</title>
+<title>Bubble Hunting shoots 2027</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#050810;
@@ -176,7 +176,7 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#050810;
 #splash .o1{width:calc(var(--u)*17);height:calc(var(--u)*17);animation-delay:.05s}#splash .o1 .in{background:radial-gradient(circle at 35% 30%,#ffd400,#ff9a00 45%,#e10600)}
 #splash .o2{width:calc(var(--u)*27);height:calc(var(--u)*27);animation-delay:.3s}#splash .o2 .in{background:radial-gradient(circle,#1d1d1d,#000);font:900 calc(var(--u)*3.4)/1.05 system-ui,sans-serif;color:#ffd400;letter-spacing:.04em}#splash .o2 b{color:#fff}
 #splash .o3{width:calc(var(--u)*15);height:calc(var(--u)*15);animation-delay:.55s}#splash .o3 .in{background:radial-gradient(circle at 40% 30%,#ff3b2f,#e10600 60%,#7a0300);font:800 calc(var(--u)*2)/1 system-ui,sans-serif;color:#ffd400;letter-spacing:.22em;padding-left:.22em}
-#splash .o4{width:calc(var(--u)*24);height:calc(var(--u)*24);animation-delay:.8s}#splash .o4 .in{background:linear-gradient(155deg,#ffd400,#e10600 55%,#0b0b0b);font:italic 800 calc(var(--u)*3.6)/1.05 Georgia,serif;color:#fff;text-shadow:0 calc(var(--u)*.3) 0 #000}
+#splash .o4{width:calc(var(--u)*24);height:calc(var(--u)*24);animation-delay:.8s}#splash .o4 .in{background:linear-gradient(155deg,#ffd400,#e10600 55%,#0b0b0b);font:italic 800 calc(var(--u)*2.4)/1.15 Georgia,serif;color:#fff;text-shadow:0 calc(var(--u)*.3) 0 #000}
 #splash .o1 svg{width:60%}
 @keyframes sm-drop{from{transform:translateY(-110vh) scale(.6);opacity:0}}
 @keyframes sm-spin{to{transform:rotate(360deg)}}
@@ -187,6 +187,7 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#050810;
 /* ===== HABILLAGE NOIR / ROUGE / JAUNE (menus) ===== */
 .screen{background:radial-gradient(120% 80% at 50% 0%,#5a0d08 0%,#240705 45%,#050202 100%)}
 .screen::before{background-image:linear-gradient(rgba(255,212,0,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,212,0,.035) 1px,transparent 1px)}
+.screen h1{font-size:30px;line-height:1.1;text-align:center;letter-spacing:2px}.screen h1 small{display:block;font-size:.62em;letter-spacing:.38em;margin-top:4px}
 .screen h1{background:linear-gradient(90deg,#e10600,#ffd400,#e10600);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 18px rgba(225,6,0,.45))}
 .screen h2{color:#ffd400}.sub{color:#d9a679}
 .btn{background:linear-gradient(180deg,#3a1512,#1c0907);color:#ffe9a8;box-shadow:0 4px 0 #0a0302,0 8px 20px rgba(0,0,0,.5)}
@@ -211,7 +212,7 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#050810;
   <div class="orb o1"><div class="in"><svg viewBox="0 0 120 110"><polygon points="60,6 114,52 98,52 98,104 22,104 22,52 6,52" fill="#0b0b0b" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><rect x="47" y="64" width="26" height="40" fill="#ffd400"/><circle cx="60" cy="38" r="8" fill="#e10600"/></svg></div></div>
   <div class="orb o2"><div class="in"><span>SAM’S</span><b>TECH HOUSE</b></div></div>
   <div class="orb o3"><div class="in">PRÉSENTE</div></div>
-  <div class="orb o4"><div class="in"><span>Mawaba</span><span>Blast</span></div></div>
+  <div class="orb o4"><div class="in"><span>Bubble Hunting</span><span>shoots 2027</span></div></div>
  </div>
  <button id="splash-start" onclick="samsIntroStart()">▶ JOUER</button>
 </div>
@@ -239,7 +240,7 @@ function samsIntroStart(){
   <button class="burger" id="btnBurger" aria-label="Menu">☰</button>
   <div class="coins menu-coins">🪙 <span id="menuCoins">0</span></div>
   <div style="flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;">
-    <h1>MAWABA BLAST</h1>
+    <h1>BUBBLE HUNTING<small>SHOOTS 2027</small></h1>
     <div class="sub">Tire · Aligne · Fais tomber</div>
     <button class="play wait" id="btnPlay" onclick="tryPlay()">▶<br>JOUER</button>
     <div id="imgLoad" style="font-size:12px;color:#ffb347;margin-top:26px;min-height:16px;"></div>
@@ -2884,12 +2885,12 @@ function showStats(){
     <p>🧍 Personnages : <b>${save.chars.length}</b> / ${CHARS.length}</p>`);
 }
 function showPrivacy(){
-  showInfo('Confidentialité', `<p>Mawaba Blast ne crée pas de compte et ne te demande aucune information personnelle. Ta progression reste sur ton téléphone.</p><p><b>Publicités :</b> la version Android peut proposer des vidéos publicitaires facultatives, en échange de mawaba ou de pouvoirs. Elles sont fournies par un partenaire publicitaire, qui peut utiliser l'identifiant publicitaire de ton appareil selon sa propre politique de confidentialité.</p><p><b>Achats :</b> les achats intégrés passent par Google Play. Le jeu ne reçoit ni ne conserve tes informations de paiement.</p>
+  showInfo('Confidentialité', `<p>Bubble Hunting shoots 2027 ne crée pas de compte et ne te demande aucune information personnelle. Ta progression reste sur ton téléphone.</p><p><b>Publicités :</b> la version Android peut proposer des vidéos publicitaires facultatives, en échange de mawaba ou de pouvoirs. Elles sont fournies par un partenaire publicitaire, qui peut utiliser l'identifiant publicitaire de ton appareil selon sa propre politique de confidentialité.</p><p><b>Achats :</b> les achats intégrés passent par Google Play. Le jeu ne reçoit ni ne conserve tes informations de paiement.</p>
     <p>Ta progression (mawaba, niveaux, achats, réglage du son) est enregistrée uniquement dans le stockage local de ton navigateur. Effacer les données du navigateur la supprime.</p>
     <p>Le jeu est hébergé sur GitHub Pages : comme tout hébergeur, GitHub peut conserver des journaux techniques (par exemple l'adresse IP) selon sa propre politique de confidentialité.</p><p><a href="confidentialite.html" style="color:#ffd400">Politique complète</a> · <a href="conditions.html" style="color:#ffd400">Conditions d'utilisation</a> · <a href="regles.html" style="color:#ffd400">Règles du jeu</a></p>`);
 }
 function showAbout(){
-  showInfo('À propos', `<p><b>Mawaba Blast</b> · version 1.0</p><p>Un jeu de tir de boules colorées avec tempêtes de vent, de neige et de pluie.</p><p>Créé avec l'aide de Claude (Anthropic).</p>`);
+  showInfo('À propos', `<p><b>Bubble Hunting shoots 2027</b> · version 1.0</p><p>Un jeu de tir de boules colorées avec tempêtes de vent, de neige et de pluie.</p><p>Créé avec l'aide de Claude (Anthropic).</p>`);
 }
 function exportSave(){
   const code = btoa(unescape(encodeURIComponent(JSON.stringify(save))));
