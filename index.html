@@ -384,7 +384,7 @@ const POWERS = [
 ];
 
 const MAX_LEVEL = 45;
-const SPD = 2.1;   // vitesse du tir (2.6 au départ, 2.35 ensuite) : plus c'est petit, plus les boules sont lentes
+const SPD = 1.5;   // vitesse du tir : plus c'est petit, plus les boules sont lentes (2.1 = trop rapide)
 const REWARD = 5;   // mawaba gagnés à chaque niveau réussi   // vitesse des boules (1 = ancienne vitesse)
 const COLS = 14;
 const MAX_ROWS = 14;
@@ -1899,7 +1899,44 @@ function cutBackground(c, w, h){
     if(x > 0) push(x-1,y); if(x < w-1) push(x+1,y); if(y > 0) push(x,y-1); if(y < h-1) push(x,y+1);
   }
   for(let k=0;k<w*h;k++) if(seen[k]) px[k*4 + 3] = 0;
+  cleanEdges(px, w, h);
   c.putImageData(d, 0, 0);
+}
+
+/* Nettoyage des pixels noirs : 1) mange la frange sombre du bord, 2) supprime les petits îlots isolés */
+function cleanEdges(px, w, h){
+  const A = k => px[k*4 + 3];
+  for(let pass=0; pass<2; pass++){
+    const kill = [];
+    for(let y=1;y<h-1;y++) for(let x=1;x<w-1;x++){
+      const k = y*w + x;
+      if(!A(k) || px[k*4] + px[k*4+1] + px[k*4+2] > 200) continue;
+      if(!A(k-1) || !A(k+1) || !A(k-w) || !A(k+w)) kill.push(k);
+    }
+    for(const k of kill) px[k*4 + 3] = 0;
+  }
+  const lab = new Int32Array(w*h), sizes = [0];
+  let n = 0;
+  for(let s=0;s<w*h;s++){
+    if(lab[s] || !A(s)) continue;
+    n++; lab[s] = n;
+    const st = [s]; let cnt = 0;
+    while(st.length){
+      const k = st.pop(); cnt++;
+      const x = k % w, y = (k - x) / w;
+      for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){
+        const nx = x+dx, ny = y+dy;
+        if(nx<0 || ny<0 || nx>=w || ny>=h) continue;
+        const j = ny*w + nx;
+        if(lab[j] || !A(j)) continue;
+        lab[j] = n; st.push(j);
+      }
+    }
+    sizes[n] = cnt;
+  }
+  let big = 0;
+  for(let i=1;i<=n;i++) if(sizes[i] > big) big = sizes[i];
+  for(let k=0;k<w*h;k++) if(A(k) && sizes[lab[k]] < big * 0.03) px[k*4 + 3] = 0;
 }
 
 function trimCanvas(cv){
