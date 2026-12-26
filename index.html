@@ -395,6 +395,16 @@ const COLS = 14;
 const MAX_ROWS = 14;
 const SQRT3 = Math.sqrt(3);
 const SAVE_KEY = 'mawaba_save_v2';
+
+/* ==========================================================
+   MODE TEST (pour toi, le développeur) : Mawaba infinis pour essayer toutes les armes et tous les personnages.
+   Activer :  ☰ Menu → 💾 Sauvegarde → « Restaurer depuis un code » → colle le code ci-dessous.
+   Le coller une 2e fois désactive le mode et te rend tes vrais Mawaba (les achats déjà faits restent).
+   ⚠ AVANT DE PUBLIER sur le Play Store : mets TEST_CODE_ENABLED à false (le code ne marche plus du tout).
+   ========================================================== */
+const TEST_CODE_ENABLED = true;
+const TEST_CODE = 'MAWABA-INFINI';
+const TEST_MAWABA = 999999;
 const BUBBLE_SCALE = 0.92;   // taille visuelle des bulles par rapport à la cellule
 const COLLIDE_FACTOR = 1.72; // rayon de collision (relatif à R)
 
@@ -430,11 +440,29 @@ function loadSave(){
         time:  (d.powers && d.powers.time  != null) ? d.powers.time  : 1,
         ammo:  (d.powers && d.powers.ammo  != null) ? d.powers.ammo  : 1
       };
+      if(save.testMode && !TEST_CODE_ENABLED){ save.testMode = false; save.mawaba = (save.realMawaba != null) ? save.realMawaba : 300; delete save.realMawaba; }
+      if(TEST_CODE_ENABLED && save.testMode) save.mawaba = TEST_MAWABA;
     }
   }catch(e){ save = defaultSave(); }
 }
 function writeSave(){
+  if(TEST_CODE_ENABLED && save.testMode) save.mawaba = TEST_MAWABA;   // mode test : le solde ne baisse jamais
   try{ localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }catch(e){}
+}
+function shownM(){ return (TEST_CODE_ENABLED && save.testMode) ? '∞ 🧪' : save.mawaba; }
+function toggleTestMode(){
+  if(!TEST_CODE_ENABLED) return false;
+  if(save.testMode){
+    save.testMode = false;
+    save.mawaba = (save.realMawaba != null) ? save.realMawaba : 300;
+    delete save.realMawaba;
+  } else {
+    save.realMawaba = save.mawaba;
+    save.testMode = true;
+    save.mawaba = TEST_MAWABA;
+  }
+  writeSave(); refreshCoins();
+  return !!save.testMode;
 }
 
 /* ==========================================================
@@ -714,6 +742,22 @@ function estimateShots(){
   return shots;
 }
 
+/* ==========================================================
+   DISPOSITIONS DES BOULES (inspirées des jeux de bubble shooter du Play Store)
+   Chaque niveau a toujours la même disposition : forme (plein, triangle, bol) + motif de couleurs.
+   ========================================================== */
+function mulberry(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+// shell = couches de couleurs qui suivent le contour · chevronV / chevronA = V imbriqués · stripes = bandes
+// rings = anneaux · diamonds = losanges · triangles = triangles empilés
+const PATTERNS = ['shell','chevronV','stripes','rings','diamonds','chevronA','triangles'];
+
 /* Nombre de boules à faire éclater pour remplir la jauge : 70 au niveau 1, ~350 au niveau 50, puis +2,5 par niveau (max 1000) */
 function targetFor(n){
   return Math.round(n <= 50 ? 70 + 5.7 * (n - 1) : Math.min(1000, 349.3 + 2.5 * (n - 50)));
@@ -723,8 +767,8 @@ function getLevelDef(n){
   const tier = levelTier(n);
   // dispersion des couleurs : 0 = groupes alignés (très facile) -> 1 = tout mélangé (niveau 121 et plus)
   const scatter = Math.min(1, (n - 1) / 120);
-  let rows = Math.min(8, 3 + Math.floor((n - 1) / 25));
-  let colors = Math.min(6, 3 + Math.floor((n - 1) / 25));
+  let rows = n < 40 ? 7 : Math.min(9, 7 + Math.floor((n - 40) / 50));   // grosses dispositions dès le début
+  let colors = Math.min(6, 4 + Math.floor((n - 1) / 25));
   if(tier === 'medium') rows = Math.min(9, rows + 1);
   if(tier === 'hard'){ rows = Math.min(9, rows + 1); colors = Math.min(6, colors + 1); }
   if(tier === 'impossible'){ rows = Math.min(9, rows + 2); colors = Math.min(6, colors + 1); }
@@ -732,7 +776,7 @@ function getLevelDef(n){
   if(boss) rows = Math.min(9, rows + 1);
   const target = targetFor(n);
   const time = Math.max(90, Math.min(1200, Math.round(60 + target * 1.5)));
-  const minRows = Math.max(2, rows - 2);
+  const minRows = n < 40 ? 3 : Math.max(2, rows - 2);
   // une nouvelle ligne descend après autant de tirs ratés d'affilée (8 au début, 3 au minimum)
   const dropEvery = Math.max(3, 8 - Math.floor((n - 1) / 40) - (tier === 'hard' ? 1 : 0) - (tier === 'impossible' ? 2 : 0));
 
@@ -758,8 +802,22 @@ function getLevelDef(n){
   }
   const intensity = Math.max(wind, snow, rain);
   const weather = intensity > 0 ? 'mix' : 'none';
+
+  // disposition : les 14 premiers niveaux montrent chaque motif, ensuite elle est tirée au sort (toujours la même pour un niveau donné)
+  const rnd = mulberry(n * 7919 + 13);
+  const pattern = n <= 14 ? PATTERNS[Math.floor((n - 1) / 2) % PATTERNS.length]
+                          : PATTERNS[Math.floor(rnd() * PATTERNS.length)];
+  const rs = rnd();
+  const shape = (boss || n >= 40) ? 'full' : (n <= 2 ? 'vee' : (rs < 0.15 ? 'full' : (rs < 0.6 ? 'vee' : 'dome')));
+  const perm = [];
+  for(let i=0;i<colors;i++) perm.push(i);
+  for(let i=perm.length-1;i>0;i--){ const j = Math.floor(rnd() * (i + 1)); [perm[i], perm[j]] = [perm[j], perm[i]]; }
+  const th = n < 40 ? 2 : 1;                             // épaisseur des bandes : grosses au début
+  const layers = n < 20 ? 1 : 2;                         // couches du contour : une bordure puis un gros bloc au centre
+  // dispositions nettes jusqu'au niveau 11, puis de plus en plus mélangées, tout est mélangé dès le niveau 40 (volontaire : niveaux difficiles)
+  const noise = n < 12 ? 0 : Math.min(1, (n - 12) / 28);
   return {rows, colors, time, tier, boss, weather, intensity, wind, snow, rain, windDir: (n%2 ? 1 : -1),
-          scatter, target, minRows, dropEvery, fxChance, fxPower};
+          scatter, target, minRows, dropEvery, fxChance, fxPower, pattern, shape, perm, th, layers, noise};
 }
 
 function cellPos(r,c){
@@ -773,20 +831,85 @@ function cellPos(r,c){
    NOUVELLES LIGNES (la grille se remplit tant que la jauge n'est pas pleine)
    ========================================================== */
 
+/* Position horizontale d'une cellule de la ligne du haut, en largeurs de boule depuis le centre */
+function cellU(r, c){ return ((rowOdd(r) ? 2 : 1) + 2 * c - COLS) / 2; }
+
+function shellColor(d){
+  const def = game.def, k = def.colors;
+  const dd = def.layers < 99 ? Math.min(d, def.layers) : d;
+  return def.perm[Math.floor(dd / (def.layers < 99 ? 1 : Math.max(1, def.th))) % k];
+}
+
+function patColor(i, u){
+  const def = game.def, k = def.colors, th = def.th, a = Math.abs(u);
+  let v = 0;
+  switch(def.pattern){
+    case 'stripes':   v = Math.floor(i / th); break;
+    case 'chevronV':  v = Math.floor((a - 0.866 * i) / th); break;
+    case 'chevronA':  v = Math.floor((a + 0.866 * i) / th); break;
+    case 'diamonds': { const dy = Math.abs((i % 8) - 4) * 0.866; v = Math.floor((a + dy) / th); break; }
+    case 'rings':    { const dy = Math.abs((i % 10) - 5) * 0.866; v = Math.floor(Math.hypot(a, dy) / th); break; }
+    case 'triangles': {
+      const H = 5, t = i % H, inside = a <= t * 0.9, edge = a <= t * 0.9 + 1;
+      v = Math.floor(i / H) * 2 + (inside ? 0 : (edge ? 1 : 2)); break;
+    }
+  }
+  return def.perm[((v % k) + k) % k];
+}
+
 function fillRow(row, below){
-  const def = game.def, n = row.length, stick = 1 - def.scatter;
-  const run = 3 + Math.round(3 * stick);              // taille des groupes : 6 (facile) -> 3
+  const def = game.def, n = row.length, i = game.seq++;
   const rnd = () => Math.floor(Math.random() * def.colors);
   for(let c=0;c<n;c++){
-    let col = -1;
-    const lows = [];
-    for(const [nr,nc] of neighbors(0,c)){
-      if(nr === 1 && nc >= 0 && nc < cellsInRow(1) && below[nc]) lows.push(below[nc].color);
+    const u = cellU(0, c);
+    let col;
+    if(def.pattern === 'shell'){
+      // distance au mur le plus proche : des bandes verticales qui prolongent la forme du début
+      col = shellColor(Math.max(0, Math.floor(COLS / 2 - 0.5 - Math.abs(u) + 0.01)));
+    } else {
+      col = patColor(i, u);
     }
-    if(lows.length && Math.random() < stick) col = lows[Math.floor(Math.random() * lows.length)];
-    else if(c > 0 && c % run !== 0 && Math.random() < stick) col = row[c-1].color;
-    if(col < 0 || Math.random() < 0.05 + 0.12 * def.scatter) col = rnd();
+    if(Math.random() < def.noise) col = rnd();
     row[c] = {color: col};
+  }
+}
+
+/* Forme de départ (plein / triangle renversé / bol) puis, pour « shell », couleurs par couches le long du contour */
+function applyShape(){
+  const def = game.def, rows = def.rows;
+  if(def.shape !== 'full'){
+    for(let r=0;r<rows;r++){
+      const t = rows > 1 ? r / (rows - 1) : 0;
+      const f = def.shape === 'vee' ? 1 - 0.7 * t : Math.max(0.3, Math.sqrt(1 - 0.9 * t * t));
+      const half = f * COLS / 2;
+      for(let c=0;c<cellsInRow(r);c++){
+        if(Math.abs(cellU(r, c)) > half + 0.01) game.grid[r][c] = null;
+      }
+    }
+  }
+  if(def.pattern === 'shell'){
+    const dist = new Map(), q = [];
+    const has = (r,c) => r >= 0 && r < MAX_ROWS && c >= 0 && c < cellsInRow(r) && game.grid[r][c];
+    for(let r=0;r<MAX_ROWS;r++) for(let c=0;c<cellsInRow(r);c++){
+      if(!game.grid[r][c]) continue;
+      let edge = false;
+      for(const [nr,nc] of neighbors(r,c)){
+        if(nr < 0) continue;
+        if(nc < 0 || nc >= cellsInRow(nr) || (nr < MAX_ROWS && !game.grid[nr][nc])){ edge = true; break; }
+      }
+      if(edge){ dist.set(r*64+c, 0); q.push([r,c]); }
+    }
+    for(let h=0;h<q.length;h++){
+      const [r,c] = q[h], d = dist.get(r*64+c);
+      for(const [nr,nc] of neighbors(r,c)){
+        if(has(nr,nc) && !dist.has(nr*64+nc)){ dist.set(nr*64+nc, d + 1); q.push([nr,nc]); }
+      }
+    }
+    for(let r=0;r<MAX_ROWS;r++) for(let c=0;c<cellsInRow(r);c++){
+      const cell = game.grid[r][c];
+      if(!cell) continue;
+      cell.color = Math.random() < def.noise ? Math.floor(Math.random() * def.colors) : shellColor(dist.get(r*64+c) || 0);
+    }
   }
 }
 
@@ -852,6 +975,7 @@ function startLevel(n){
     combo: 0,
     comboTime: 0,
     par: 0,
+    seq: 0,
     popped: 0,
     target: def.target,
     miss: 0,
@@ -862,6 +986,7 @@ function startLevel(n){
     game.grid.push(new Array(cellsInRow(r)).fill(null));
   }
   for(let i=0;i<def.rows;i++) addRow(true);
+  applyShape();
 
   game.shooter = { x: W/2, y: shooterY };
   initWeather(def);
@@ -1570,7 +1695,7 @@ function updateHUD(){
   $('gaugeFill').style.width = (Math.min(1, game.popped / game.target) * 100).toFixed(1) + '%';
   $('gaugeTxt').textContent = Math.min(game.popped, game.target) + ' / ' + game.target + '  ·  ⬇ ' + (game.calm > 0 ? '🛡' + game.calm : (game.def.dropEvery - game.miss));
   $('hudScore').textContent = game.score;
-  $('hudMawaba').textContent = save.mawaba;
+  $('hudMawaba').textContent = shownM();
 }
 
 /* ==========================================================
@@ -2593,10 +2718,10 @@ function showScreen(id){
 }
 
 function refreshCoins(){
-  $('menuCoins').textContent = save.mawaba;
-  $('lvCoins').textContent = save.mawaba;
-  $('shopCoins').textContent = save.mawaba;
-  if(game) $('hudMawaba').textContent = save.mawaba;
+  $('menuCoins').textContent = shownM();
+  $('lvCoins').textContent = shownM();
+  $('shopCoins').textContent = shownM();
+  if(game) $('hudMawaba').textContent = shownM();
 }
 
 function openLevels(){
@@ -3050,7 +3175,7 @@ function showRules(){
 }
 function showStats(){
   showInfo('Statistiques', `<p>🏁 Niveau atteint : <b>${save.level}</b> / ${MAX_LEVEL}</p>
-    <p>🪙 Mawaba : <b>${save.mawaba}</b></p>
+    <p>🪙 Mawaba : <b>${shownM()}</b></p>
     <p>🔫 Fusils : <b>${save.guns.length}</b> / ${GUNS.length}</p>
     <p>🧍 Personnages : <b>${save.chars.length}</b> / ${CHARS.length}</p>`);
 }
@@ -3071,6 +3196,11 @@ function exportSave(){
 function importSave(){
   const code = prompt('Colle ton code de sauvegarde :');
   if(!code) return;
+  if(TEST_CODE_ENABLED && code.trim().toUpperCase() === TEST_CODE){
+    const on = toggleTestMode();
+    $('svMsg').textContent = on ? '🧪 Mode test activé : Mawaba infinis. Va dans la boutique !' : '✅ Mode test désactivé : tes vrais Mawaba sont revenus.';
+    return;
+  }
   try{
     const d = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));
     if(typeof d.mawaba !== 'number' || !Array.isArray(d.guns)) throw new Error('code');
